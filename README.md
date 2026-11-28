@@ -33,6 +33,13 @@ ssh root@HOST 'for module in write_files package_update_upgrade_install; do
   done && systemctl daemon-reload && systemctl restart apt-daily.timer apt-daily-upgrade.timer'
 ```
 
+## Repository settings
+
+`.github/rulesets/` holds the rulesets of this repository.
+`main` takes changes only through pull requests with passing CI, keeps a linear history, and refuses force pushes and deletion.
+`.github/setup.sh` applies every ruleset, creating or updating it by name, and limits merges to squash and rebase.
+It needs the gh CLI, jq and a `GITHUB_TOKEN` with administration rights on the repository; the rulesets can also be imported by hand under Settings → Rules → Rulesets.
+
 ## Secrets
 
 Credentials live in `secrets/`, encrypted with [SOPS](https://getsops.io) to the [age](https://age-encryption.org) recipients listed in `.sops.yaml`.
