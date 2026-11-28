@@ -1,0 +1,11 @@
+# Managed by deploy/ansible (role uhma): provision five minutes after boot and every hour.
+[Unit]
+Description=Provision UHMA every hour
+
+[Timer]
+OnBootSec=5min
+OnCalendar=hourly
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

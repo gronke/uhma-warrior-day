@@ -1,0 +1,5 @@
+# Configuration of this host for compose.yaml and deploy/deploy.sh; git pull leaves this file alone.
+#
+# Domains to serve, comma-separated; each one needs A and AAAA records that name only this host.
+# Empty, the host serves its reverse DNS name.
+DOMAINS=

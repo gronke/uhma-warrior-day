@@ -70,7 +70,7 @@ jobs:
           done
           exit "$failed"
 
-  # Validate the provisioning config with the cloud-init of Debian 13, the release the hosts run.
+  # Validate the bootstrap with the cloud-init of Debian 13, the release the hosts run.
   cloud-init:
     name: cloud-init schema
     runs-on: ${{ vars.RUNNER_STANDARD || 'ubuntu-latest' }}
@@ -79,10 +79,26 @@ jobs:
       - uses: actions/checkout@v7
       - name: cloud-init schema
         run: |
-          docker run --rm --volume "$PWD/infra:/infra:ro" debian:trixie sh -euc '
+          docker run --rm --volume "$PWD/deploy:/deploy:ro" debian:trixie sh -euc '
             apt-get update -qq
             DEBIAN_FRONTEND=noninteractive apt-get install -qq -y --no-install-recommends cloud-init >/dev/null
-            cloud-init schema --config-file /infra/cloud-init.yaml --annotate
+            cloud-init schema --config-file /deploy/cloud-init.yaml --annotate
+          '
+
+  # Check the playbook with the ansible-core and ansible-lint of Debian 13, which the hosts run too.
+  ansible:
+    name: ansible
+    runs-on: ${{ vars.RUNNER_STANDARD || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: syntax check and ansible-lint
+        run: |
+          docker run --rm --volume "$PWD/deploy/ansible:/ansible:ro" --workdir /ansible debian:trixie sh -euc '
+            apt-get update -qq
+            DEBIAN_FRONTEND=noninteractive apt-get install -qq -y --no-install-recommends ansible-core ansible-lint >/dev/null
+            ansible-playbook --syntax-check site.yml
+            ansible-lint --offline site.yml roles
           '
 
   # Lint the workflow files with the official actionlint image, which bundles shellcheck for the

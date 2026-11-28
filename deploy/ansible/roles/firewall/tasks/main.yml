@@ -1,0 +1,35 @@
+- name: Install nftables
+  ansible.builtin.apt:
+    name: nftables
+    state: present
+    install_recommends: false
+
+- name: Write the host firewall
+  ansible.builtin.copy:
+    src: nftables.conf
+    dest: /etc/nftables.conf
+    mode: "0755"
+    validate: /usr/sbin/nft --check --file %s
+  notify: Reload nftables
+
+- name: Create the nftables drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/nftables.service.d
+    state: directory
+    mode: "0755"
+
+- name: Remove only this table when nftables stops, so Docker keeps its rules
+  ansible.builtin.copy:
+    src: nftables.service.conf
+    dest: /etc/systemd/system/nftables.service.d/uhma.conf
+    mode: "0644"
+  notify: Reload systemd for nftables
+
+- name: Flush handlers so systemd knows the drop-in
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable the host firewall
+  ansible.builtin.systemd_service:
+    name: nftables
+    enabled: true
+    state: started

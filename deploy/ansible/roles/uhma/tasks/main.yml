@@ -1,0 +1,41 @@
+- name: Clone the public repository
+  ansible.builtin.git:
+    repo: https://github.com/gronke/uhma-warrior-day.git
+    dest: /opt/uhma
+    version: main
+    update: false
+
+# Created once; DOMAINS and other host settings stay as the admin sets them.
+- name: Create the host configuration
+  ansible.builtin.copy:
+    src: env
+    dest: /opt/uhma/.env
+    mode: "0600"
+    force: false
+
+- name: Install the deploy and provision units
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "/etc/systemd/system/{{ item }}"
+    mode: "0644"
+  loop:
+    - uhma-deploy.service
+    - uhma-deploy.timer
+    - uhma-provision.service
+    - uhma-provision.timer
+  register: uhma_units
+  notify: Reload systemd for the uhma units
+
+- name: Flush handlers so systemd knows the units
+  ansible.builtin.meta: flush_handlers
+
+# In check mode, new unit files are not on disk yet, so systemd cannot enable them.
+- name: Enable the deploy and provision timers
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - uhma-deploy.timer
+    - uhma-provision.timer
+  when: not (ansible_check_mode and uhma_units is changed)

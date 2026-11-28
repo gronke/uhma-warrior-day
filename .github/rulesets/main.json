@@ -33,6 +33,7 @@
           { "context": "fmt · clippy · test", "integration_id": 15368 },
           { "context": "secrets are encrypted", "integration_id": 15368 },
           { "context": "cloud-init schema", "integration_id": 15368 },
+          { "context": "ansible", "integration_id": 15368 },
           { "context": "actionlint", "integration_id": 15368 }
         ]
       }

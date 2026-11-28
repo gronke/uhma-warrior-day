@@ -1,5 +1,5 @@
 # The stack on uhma hosts: Traefik terminates TLS with Let's Encrypt certificates for the domains
-# in /var/lib/uhma/traefik/routers.yaml and forwards to the app. infra/deploy.sh renders the routers
+# in /var/lib/uhma/traefik/routers.yaml and forwards to the app. deploy/deploy.sh renders the routers
 # and brings the stack up.
 name: uhma
 

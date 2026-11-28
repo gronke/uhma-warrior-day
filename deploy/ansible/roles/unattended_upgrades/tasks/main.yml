@@ -1,0 +1,45 @@
+- name: Install unattended-upgrades and needrestart
+  ansible.builtin.apt:
+    name:
+      - needrestart
+      - unattended-upgrades
+    state: present
+    install_recommends: false
+
+# Sorts after 20auto-upgrades and 50unattended-upgrades, so these values win over Debian's defaults.
+- name: Upgrade every three hours and reboot when an upgrade requires it
+  ansible.builtin.copy:
+    src: unattended-upgrades.conf
+    dest: /etc/apt/apt.conf.d/52uhma-unattended-upgrades
+    mode: "0644"
+
+- name: Create the drop-in directories of the apt timers
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item }}.d"
+    state: directory
+    mode: "0755"
+  loop:
+    - apt-daily.timer
+    - apt-daily-upgrade.timer
+
+- name: Run the apt timers every three hours
+  ansible.builtin.copy:
+    src: "{{ item }}.conf"
+    dest: "/etc/systemd/system/{{ item }}.d/uhma.conf"
+    mode: "0644"
+  loop:
+    - apt-daily.timer
+    - apt-daily-upgrade.timer
+  notify: Restart the apt timers
+
+- name: Create the needrestart drop-in directory
+  ansible.builtin.file:
+    path: /etc/needrestart/conf.d
+    state: directory
+    mode: "0755"
+
+- name: Restart outdated services without asking
+  ansible.builtin.copy:
+    src: needrestart.conf
+    dest: /etc/needrestart/conf.d/50-uhma.conf
+    mode: "0644"

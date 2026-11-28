@@ -26,7 +26,7 @@ records() {
 }
 
 render_routers() {
-  echo "# Rendered by infra/deploy.sh for the domains that resolve to this host; every run replaces it."
+  echo "# Rendered by deploy/deploy.sh for the domains that resolve to this host; every run replaces it."
   echo "http:"
   echo "  routers:"
   local domain
@@ -84,7 +84,7 @@ for domain in "${requested[@]}"; do
 done
 
 install -d -m 0755 "$routes"
-install -m 0644 infra/traefik/services.yaml "$routes/services.yaml.tmp"
+install -m 0644 deploy/traefik/services.yaml "$routes/services.yaml.tmp"
 mv "$routes/services.yaml.tmp" "$routes/services.yaml"
 if [ -z "$dns_down" ]; then
   log "serving ${served[*]:-no domain}"

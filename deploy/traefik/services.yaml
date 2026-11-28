@@ -1,4 +1,4 @@
-# The app behind Traefik. infra/deploy.sh copies this file next to the routers.yaml it renders for
+# The app behind Traefik. deploy/deploy.sh copies this file next to the routers.yaml it renders for
 # the domains that resolve to the host.
 http:
   services:
