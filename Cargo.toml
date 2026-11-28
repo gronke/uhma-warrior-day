@@ -1,0 +1,28 @@
+[package]
+name = "uhma"
+version = "0.1.0"
+edition = "2024"
+description = "UHMA: Warrior Day, a web application for event organization"
+license = "MIT"
+repository = "https://github.com/gronke/uhma-warrior-day"
+publish = false
+
+[dependencies]
+axum = "0.8"
+# `include_dir!` must come from a direct dependency; the 0.7 line matches web_modules, so the
+# embedded `Dir` is the type `Frontend::embedded` takes.
+include_dir = "0.7"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal"] }
+# Runtime: only the axum `Frontend` serving the embedded build, no compilers.
+web_modules = { version = "0.7", default-features = false, features = ["axum"] }
+
+[build-dependencies]
+# Build time: vendor npm packages and compile TypeScript, SCSS and Tera, all in pure Rust.
+web_modules = { version = "0.7", default-features = false, features = ["typescript", "scss", "tera"] }
+
+[dev-dependencies]
+http-body-util = "0.1"
+tower = { version = "0.5", features = ["util"] }
+
+[lints.rust]
+unsafe_code = "forbid"

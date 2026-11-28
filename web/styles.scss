@@ -1,0 +1,12 @@
+// Global styles, compiled to CSS by grass at build time.
+
+$accent: #b45309;
+
+body {
+  font-family: system-ui, sans-serif;
+  margin: 2rem;
+
+  h1 {
+    color: $accent;
+  }
+}
