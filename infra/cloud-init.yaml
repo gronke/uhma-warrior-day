@@ -1,0 +1,67 @@
+#cloud-config
+# Provisioning for UHMA hosts: Debian 13 (trixie) on Hetzner Cloud.
+#
+# Unattended upgrades run every three hours and reboot right away when an upgrade requires it,
+# such as a new kernel; needrestart restarts services that still use replaced libraries.
+# The first boot already upgrades everything and reboots if needed.
+
+package_update: true
+package_upgrade: true
+package_reboot_if_required: true
+packages:
+  - needrestart
+  - unattended-upgrades
+
+write_files:
+  # Sorts after 20auto-upgrades and 50unattended-upgrades, so these values win over Debian's defaults.
+  - path: /etc/apt/apt.conf.d/52uhma-unattended-upgrades
+    permissions: "0644"
+    content: |
+      // Provisioned by infra/cloud-init.yaml of gronke/uhma-warrior-day.
+
+      // Every run of the apt-daily timers refreshes the lists and upgrades; the timers set the cadence.
+      APT::Periodic::Update-Package-Lists "always";
+      APT::Periodic::Unattended-Upgrade "always";
+      APT::Periodic::AutocleanInterval "7";
+
+      // Stable updates on top of the point releases and security updates allowed by 50unattended-upgrades.
+      Unattended-Upgrade::Origins-Pattern {
+              "origin=Debian,codename=${distro_codename}-updates,label=Debian";
+      };
+
+      // Reboot as soon as an upgrade requires it, such as a new kernel, even with users logged in.
+      Unattended-Upgrade::Automatic-Reboot "true";
+      Unattended-Upgrade::Automatic-Reboot-WithUsers "true";
+      Unattended-Upgrade::Automatic-Reboot-Time "now";
+
+      Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
+      Unattended-Upgrade::Remove-New-Unused-Dependencies "true";
+      Unattended-Upgrade::Remove-Unused-Dependencies "true";
+
+  - path: /etc/systemd/system/apt-daily.timer.d/uhma.conf
+    permissions: "0644"
+    content: |
+      # Provisioned by infra/cloud-init.yaml: refresh the package lists every three hours.
+      [Timer]
+      OnCalendar=
+      OnCalendar=00/3:00
+      RandomizedDelaySec=5m
+
+  - path: /etc/systemd/system/apt-daily-upgrade.timer.d/uhma.conf
+    permissions: "0644"
+    content: |
+      # Provisioned by infra/cloud-init.yaml: upgrade every three hours, 15 minutes after the refresh.
+      [Timer]
+      OnCalendar=
+      OnCalendar=00/3:15
+      RandomizedDelaySec=5m
+
+  - path: /etc/needrestart/conf.d/50-uhma.conf
+    permissions: "0644"
+    content: |
+      # Provisioned by infra/cloud-init.yaml: restart outdated services without asking.
+      $nrconf{restart} = 'a';
+
+runcmd:
+  - systemctl daemon-reload
+  - systemctl restart apt-daily.timer apt-daily-upgrade.timer
