@@ -1,0 +1,135 @@
+name: Image
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# One run per ref: a newer push to main or to a pull request cancels the run in flight.
+concurrency:
+  group: image-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+  TARGET: x86_64-unknown-linux-musl
+
+jobs:
+  # Pure-Rust build of the runtime image. The web-modules CLI builds the frontend in the one
+  # networked step for npm; gronke/ci compiles the static binary sealed (no network, read-only
+  # source, non-root), and build.rs embeds the prebuilt frontend.
+  image:
+    name: image
+    runs-on: ${{ vars.RUNNER_STANDARD || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      # The CLI must match the web_modules crate that build.rs uses outside this workflow.
+      - name: web-modules version
+        id: web-modules
+        run: |
+          version=$(awk '$1 == "name" && $3 == "\"web_modules\"" { getline; gsub(/"/, "", $3); print $3 }' Cargo.lock)
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # The frontend changes only with web/ or the CLI version, so npm is reached only on a miss.
+      - name: Frontend cache
+        id: frontend-cache
+        uses: actions/cache@v6
+        with:
+          path: frontend-dist
+          key: frontend-${{ steps.web-modules.outputs.version }}-${{ hashFiles('web/**') }}
+
+      # Vendor web/package.json, compile TypeScript and SCSS, and render index.html.
+      - name: Frontend (web-modules CLI, networked)
+        if: steps.frontend-cache.outputs.cache-hit != 'true'
+        uses: gronke/web_modules@v0.7.0
+        with:
+          version: ${{ steps.web-modules.outputs.version }}
+          src: web
+          manifest: web/package.json
+          mount: /web_modules
+          out: frontend-dist
+
+      - name: Rust toolchain image
+        uses: gronke/ci/.github/actions/rust/build-image@v3.0.0
+        with:
+          targets: x86_64-unknown-linux-musl
+          cache: "true"
+
+      # The one networked cargo step: fill the registry cache for the sealed build.
+      - uses: gronke/ci/.github/actions/rust/cargo-fetch@v3.0.0
+
+      - name: Static binary (sealed)
+        uses: gronke/ci/.github/actions/rust/cargo-docker@v3.0.0
+        with:
+          args: build --release --locked --target x86_64-unknown-linux-musl
+          env: UHMA_FRONTEND_DIST=/work/frontend-dist
+
+      - name: Build the image
+        run: |
+          context=$(mktemp -d)
+          cp "target/$TARGET/release/uhma" "$context/uhma"
+          docker build --file Dockerfile --tag "$IMAGE:sha-$GITHUB_SHA" "$context"
+          docker save "$IMAGE:sha-$GITHUB_SHA" --output "$RUNNER_TEMP/image.tar"
+
+      - name: Smoke test
+        run: |
+          docker run --detach --name uhma --publish 127.0.0.1:8080:8080 "$IMAGE:sha-$GITHUB_SHA"
+          trap 'docker rm --force uhma >/dev/null' EXIT
+          curl --silent --show-error --fail --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/healthz
+          curl --silent --show-error --fail http://127.0.0.1:8080/ | grep -q '<uhma-app></uhma-app>'
+          curl --silent --show-error --fail --output /dev/null http://127.0.0.1:8080/web_modules/lit/index.js
+
+      - name: Upload the image
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: image
+          path: ${{ runner.temp }}/image.tar
+          retention-days: 1
+
+  # Pushes from main only, in a job of its own, so pull requests never hold write permissions.
+  publish:
+    name: publish
+    needs: image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ${{ vars.RUNNER_STANDARD || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write # push to ghcr.io
+      id-token: write # keyless cosign signature
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: image
+          path: ${{ runner.temp }}
+
+      - name: Push to GHCR
+        id: push
+        env:
+          ACTOR: ${{ github.actor }}
+          TOKEN: ${{ github.token }}
+        run: |
+          docker load --input "$RUNNER_TEMP/image.tar"
+          echo "$TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
+          docker tag "$IMAGE:sha-$GITHUB_SHA" "$IMAGE:main"
+          docker push "$IMAGE:sha-$GITHUB_SHA"
+          docker push "$IMAGE:main"
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:main")
+          echo "digest=${digest#*@}" >> "$GITHUB_OUTPUT"
+
+      - uses: sigstore/cosign-installer@v4.1.4
+        with:
+          cosign-release: v3.1.6
+
+      # Keyless: the signature binds the digest to this workflow on main through GitHub's OIDC token.
+      - name: Sign
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: cosign sign --yes "$IMAGE@$DIGEST"

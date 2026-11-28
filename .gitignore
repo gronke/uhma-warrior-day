@@ -1,3 +1,5 @@
 .claude/*.local.*
 .env
 target/
+/.cargo-cache/
+/frontend-dist/
