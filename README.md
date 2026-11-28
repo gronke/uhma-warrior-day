@@ -43,11 +43,19 @@ From then on, `uhma-provision.timer` runs `git pull --ff-only` and the playbook 
 - `docker` installs Docker and Compose from Debian, keeps containers running while the daemon restarts, denies them new privileges, and rotates their logs.
 - `uhma` installs the deploy and provision timers and creates `/opt/uhma/.env` once.
 
-Pass the bootstrap as user data when creating a server, for example with `hcloud server create --user-data-from-file deploy/cloud-init.yaml`.
+Pass the bootstrap as user data when creating a server, for example with `hcloud server create --label role=uhma --user-data-from-file deploy/cloud-init.yaml`.
 The same playbook also runs over SSH, for an existing host or to try a change before merging it:
 
 ```sh
 cd deploy/ansible && ansible-playbook --inventory HOST, --user root site.yml
+```
+
+In front of the host firewall, the Hetzner Cloud Firewall `uhma` accepts only SSH, HTTP, HTTPS and ICMP, so it also covers container ports that Docker would publish past the host's input chain.
+`deploy/hetzner/firewall.json` holds its complete rules, and `deploy/hetzner/setup.sh` applies them, attaches the firewall to every server labelled `role=uhma`, and labels the servers given as arguments.
+The script runs from a workstation with the hcloud CLI, jq and a Hetzner Cloud API token in `HCLOUD_TOKEN`, never in CI or on a server:
+
+```sh
+deploy/hetzner/setup.sh uhma-wd
 ```
 
 ## Deployment
