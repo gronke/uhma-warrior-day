@@ -1,0 +1,5 @@
+# ssh.service runs `sshd -t` before it reloads; open sessions stay connected.
+- name: Reload ssh
+  ansible.builtin.systemd_service:
+    name: ssh
+    state: reloaded

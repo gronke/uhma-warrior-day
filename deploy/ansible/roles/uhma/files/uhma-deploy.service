@@ -1,0 +1,12 @@
+# Managed by deploy/ansible (role uhma): deploy the main branch of the repository.
+[Unit]
+Description=Deploy UHMA from main
+Documentation=https://github.com/gronke/uhma-warrior-day
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# The lock keeps deploying and provisioning apart; the pull comes first, so moved files arrive.
+ExecStart=/usr/bin/flock /run/lock/uhma.lock /bin/sh -c 'git -C /opt/uhma pull --ff-only --quiet && exec /opt/uhma/deploy/deploy.sh'

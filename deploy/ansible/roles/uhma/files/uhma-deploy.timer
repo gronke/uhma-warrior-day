@@ -1,0 +1,11 @@
+# Managed by deploy/ansible (role uhma): deploy two minutes after boot and every ten minutes.
+[Unit]
+Description=Deploy UHMA every ten minutes
+
+[Timer]
+OnBootSec=2min
+OnCalendar=*:0/10
+RandomizedDelaySec=1min
+
+[Install]
+WantedBy=timers.target

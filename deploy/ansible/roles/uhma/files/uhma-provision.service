@@ -1,0 +1,11 @@
+# Managed by deploy/ansible (role uhma): apply deploy/ansible from the main branch on this host.
+[Unit]
+Description=Provision UHMA from main with Ansible
+Documentation=https://github.com/gronke/uhma-warrior-day
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# The lock keeps deploying and provisioning apart; the pull comes first, so moved files arrive.
+ExecStart=/usr/bin/flock /run/lock/uhma.lock /bin/sh -c 'git -C /opt/uhma pull --ff-only --quiet && cd /opt/uhma/deploy/ansible && exec ansible-playbook site.yml'

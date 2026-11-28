@@ -1,0 +1,17 @@
+#cloud-config
+# Bootstraps a UHMA host (Debian 13 on Hetzner Cloud): upgrades it, installs Ansible and git, clones
+# the public repository, and applies deploy/ansible/site.yml once. Its roles harden the host and
+# install the timers that keep the host provisioned and the app deployed from main.
+
+package_update: true
+package_upgrade: true
+package_reboot_if_required: true
+# Hetzner's images disable recommended packages, so the apt bindings Ansible needs are listed explicitly.
+packages:
+  - ansible-core
+  - git
+  - python3-apt
+
+runcmd:
+  - git clone --quiet https://github.com/gronke/uhma-warrior-day.git /opt/uhma
+  - cd /opt/uhma/deploy/ansible && ansible-playbook site.yml

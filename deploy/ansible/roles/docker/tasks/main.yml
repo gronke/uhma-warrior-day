@@ -1,0 +1,24 @@
+# Hetzner's images disable recommended packages, so docker.io's client and AppArmor are listed explicitly.
+- name: Install Docker and Compose from Debian
+  ansible.builtin.apt:
+    name:
+      - apparmor
+      - docker-cli
+      - docker-compose
+      - docker.io
+    state: present
+    install_recommends: false
+
+- name: Configure the Docker daemon
+  ansible.builtin.copy:
+    src: daemon.json
+    dest: /etc/docker/daemon.json
+    mode: "0644"
+    validate: /usr/sbin/dockerd --validate --config-file %s
+  notify: Restart docker
+
+- name: Enable Docker
+  ansible.builtin.systemd_service:
+    name: docker
+    enabled: true
+    state: started

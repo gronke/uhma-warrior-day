@@ -1,0 +1,17 @@
+# Provisions a UHMA host after cloud-init: hardening, unattended upgrades, Docker and the timers
+# that keep the host and the app up to date with main. Each role carries its name as a tag.
+- name: Provision UHMA hosts
+  hosts: all
+  roles:
+    - role: base
+      tags: [base]
+    - role: ssh
+      tags: [ssh]
+    - role: firewall
+      tags: [firewall]
+    - role: unattended_upgrades
+      tags: [unattended_upgrades]
+    - role: docker
+      tags: [docker]
+    - role: uhma
+      tags: [uhma]

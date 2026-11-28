@@ -1,0 +1,37 @@
+- name: Install what provisioning and deploying need
+  ansible.builtin.apt:
+    name:
+      - ansible-core
+      - bind9-dnsutils
+      - git
+      - python3-apt
+    state: present
+    install_recommends: false
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Remove at, which nothing schedules with
+  ansible.builtin.apt:
+    name: at
+    state: absent
+    purge: true
+
+- name: Harden kernel and network settings
+  ansible.builtin.copy:
+    src: sysctl.conf
+    dest: /etc/sysctl.d/90-uhma-hardening.conf
+    mode: "0644"
+  notify: Apply sysctl settings
+
+- name: Create the journald drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    mode: "0755"
+
+- name: Cap the journal
+  ansible.builtin.copy:
+    src: journald.conf
+    dest: /etc/systemd/journald.conf.d/90-uhma.conf
+    mode: "0644"
+  notify: Restart journald

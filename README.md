@@ -32,24 +32,29 @@ cosign verify ghcr.io/gronke/uhma-warrior-day:main \
 
 ## Provisioning
 
-`infra/cloud-init.yaml` provisions a host running Debian 13 on Hetzner Cloud.
-Unattended upgrades refresh the package lists and upgrade every three hours, stable updates included, and the host reboots right away when an upgrade requires it, such as a new kernel.
-needrestart restarts services that still use replaced libraries.
+Hosts run Debian 13 on Hetzner Cloud.
+`deploy/cloud-init.yaml` only bootstraps a new host: it upgrades it, installs Ansible and git, clones this repository to `/opt/uhma`, and applies `deploy/ansible/site.yml` once.
+From then on, `uhma-provision.timer` runs `git pull --ff-only` and the playbook on the host every hour, so merged changes to the roles in `deploy/ansible/roles/` reach it without SSH access from anywhere.
 
-Pass the file as user data when creating a server, for example with `hcloud server create --user-data-from-file infra/cloud-init.yaml`.
-An existing host gets the same configuration through `cloud-init single`:
+- `base` installs what provisioning and deploying need, removes `at`, hardens kernel and network settings, and caps the journal.
+- `ssh` allows key logins only, root included, and no password or keyboard-interactive logins, forwarding or X11; key exchange is post-quantum only (hybrid ML-KEM and Streamlined NTRU Prime), so clients need OpenSSH 8.5 or newer.
+- `firewall` drops every incoming connection except SSH, HTTP, HTTPS, ICMP and DHCP replies, in an nftables table of its own that leaves Docker's rules alone.
+- `unattended_upgrades` refreshes the package lists and upgrades every three hours, stable updates included, and reboots right away when an upgrade requires it, such as a new kernel; needrestart restarts services that still use replaced libraries.
+- `docker` installs Docker and Compose from Debian, keeps containers running while the daemon restarts, denies them new privileges, and rotates their logs.
+- `uhma` installs the deploy and provision timers and creates `/opt/uhma/.env` once.
+
+Pass the bootstrap as user data when creating a server, for example with `hcloud server create --user-data-from-file deploy/cloud-init.yaml`.
+The same playbook also runs over SSH, for an existing host or to try a change before merging it:
 
 ```sh
-scp infra/cloud-init.yaml root@HOST:/root/uhma-cloud-init.yaml
-ssh root@HOST 'for module in write_files package_update_upgrade_install; do
-    cloud-init single --name "$module" --frequency always --file /root/uhma-cloud-init.yaml || exit
-  done && systemctl daemon-reload && systemctl restart apt-daily.timer apt-daily-upgrade.timer'
+cd deploy/ansible && ansible-playbook --inventory HOST, --user root site.yml
 ```
 
 ## Deployment
 
 Hosts pull new versions instead of receiving pushes.
-Every ten minutes, `uhma-deploy.timer` runs `git pull --ff-only` in `/opt/uhma` and then `infra/deploy.sh`, which pulls the images of `compose.yaml`, verifies the cosign signature of the app image, and recreates what changed.
+Every ten minutes, `uhma-deploy.timer` runs `git pull --ff-only` in `/opt/uhma` and then `deploy/deploy.sh`, which pulls the images of `compose.yaml`, verifies the cosign signature of the app image, and recreates what changed.
+A shared lock keeps deploying and provisioning from running at the same time.
 An image without a valid signature from the image workflow on `main` never starts, and the running version stays.
 
 The domains are configuration of each host and stay out of the repository: `DOMAINS` in `/opt/uhma/.env`, comma-separated, such as `DOMAINS=warrior-day.example,www.warrior-day.example`.

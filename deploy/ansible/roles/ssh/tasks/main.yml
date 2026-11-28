@@ -1,0 +1,25 @@
+- name: Harden the SSH daemon
+  ansible.builtin.copy:
+    src: sshd.conf
+    dest: /etc/ssh/sshd_config.d/10-uhma-hardening.conf
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  register: sshd_hardening
+  notify: Reload ssh
+
+- name: Read the effective SSH configuration
+  ansible.builtin.command: /usr/sbin/sshd -T
+  register: sshd_effective
+  changed_when: false
+  check_mode: false
+
+# In check mode, a pending change to the drop-in is not on disk yet, so sshd -T cannot show it.
+- name: Check that every SSH login needs a key
+  ansible.builtin.assert:
+    that:
+      - "'passwordauthentication no' in sshd_effective.stdout_lines"
+      - "'kbdinteractiveauthentication no' in sshd_effective.stdout_lines"
+      - "'permitrootlogin without-password' in sshd_effective.stdout_lines"
+    fail_msg: Another file in sshd_config.d overrides the hardening.
+    quiet: true
+  when: not (ansible_check_mode and sshd_hardening is changed)

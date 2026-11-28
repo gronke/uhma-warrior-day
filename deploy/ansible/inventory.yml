@@ -1,0 +1,6 @@
+# uhma-provision.service applies the playbook on the host itself; over SSH, pass the host instead,
+# as the README shows.
+all:
+  hosts:
+    localhost:
+      ansible_connection: local
