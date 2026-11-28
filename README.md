@@ -17,6 +17,22 @@ cargo test
 
 CI runs `cargo fmt`, `cargo clippy` and `cargo test` on every push to `main` and on every pull request.
 
+## Provisioning
+
+`infra/cloud-init.yaml` provisions a host running Debian 13 on Hetzner Cloud.
+Unattended upgrades refresh the package lists and upgrade every three hours, stable updates included, and the host reboots right away when an upgrade requires it, such as a new kernel.
+needrestart restarts services that still use replaced libraries.
+
+Pass the file as user data when creating a server, for example with `hcloud server create --user-data-from-file infra/cloud-init.yaml`.
+An existing host gets the same configuration through `cloud-init single`:
+
+```sh
+scp infra/cloud-init.yaml root@HOST:/root/uhma-cloud-init.yaml
+ssh root@HOST 'for module in write_files package_update_upgrade_install; do
+    cloud-init single --name "$module" --frequency always --file /root/uhma-cloud-init.yaml || exit
+  done && systemctl daemon-reload && systemctl restart apt-daily.timer apt-daily-upgrade.timer'
+```
+
 ## Secrets
 
 Credentials live in `secrets/`, encrypted with [SOPS](https://getsops.io) to the [age](https://age-encryption.org) recipients listed in `.sops.yaml`.

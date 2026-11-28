@@ -70,6 +70,21 @@ jobs:
           done
           exit "$failed"
 
+  # Validate the provisioning config with the cloud-init of Debian 13, the release the hosts run.
+  cloud-init:
+    name: cloud-init schema
+    runs-on: ${{ vars.RUNNER_STANDARD || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: cloud-init schema
+        run: |
+          docker run --rm --volume "$PWD/infra:/infra:ro" debian:trixie sh -euc '
+            apt-get update -qq
+            DEBIAN_FRONTEND=noninteractive apt-get install -qq -y --no-install-recommends cloud-init >/dev/null
+            cloud-init schema --config-file /infra/cloud-init.yaml --annotate
+          '
+
   # Lint the workflow files with the official actionlint image, which bundles shellcheck for the
   # `run:` blocks. It tracks `:latest` deliberately; the container has no network, runs non-root and
   # mounts the repository read-only.
