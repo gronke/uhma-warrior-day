@@ -1,0 +1,4 @@
+# ring compiles C for the static musl target; the system gcc builds it, so no musl cross
+# toolchain is needed (an explicit CC_x86_64_unknown_linux_musl in the environment still wins).
+[env]
+CC_x86_64_unknown_linux_musl = "gcc"

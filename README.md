@@ -17,6 +17,19 @@ cargo test
 
 CI runs `cargo fmt`, `cargo clippy` and `cargo test` on every push to `main` and on every pull request.
 
+## Container image
+
+The image workflow builds a static binary for `x86_64-unknown-linux-musl` on [distroless](https://github.com/GoogleContainerTools/distroless), about 5 MB without a shell or package manager.
+The web-modules CLI, at the version `Cargo.lock` pins for the crate, builds the frontend in the one networked step, cached on `web/`.
+The binary compiles sealed with [gronke/ci](https://github.com/gronke/ci), without network and with read-only sources, and `build.rs` embeds that prebuilt frontend through `UHMA_FRONTEND_DIST`.
+Every push to `main` publishes `ghcr.io/gronke/uhma-warrior-day:main` and `:sha-<commit>`, signed keyless with cosign.
+
+```sh
+cosign verify ghcr.io/gronke/uhma-warrior-day:main \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity https://github.com/gronke/uhma-warrior-day/.github/workflows/image.yml@refs/heads/main
+```
+
 ## Provisioning
 
 `infra/cloud-init.yaml` provisions a host running Debian 13 on Hetzner Cloud.
