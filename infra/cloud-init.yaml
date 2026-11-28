@@ -6,7 +6,8 @@
 # The first boot already upgrades everything and reboots if needed.
 #
 # Every ten minutes, uhma-deploy.timer pulls main into /opt/uhma and runs infra/deploy.sh, which
-# starts the signed app image behind Traefik with Docker and Compose from Debian.
+# starts the signed app image behind Traefik with Docker and Compose from Debian; the domains come
+# from DOMAINS in /opt/uhma/.env, which stays on the host, or default to the reverse DNS name.
 
 package_update: true
 package_upgrade: true
@@ -84,8 +85,6 @@ write_files:
 
       [Service]
       Type=oneshot
-      # Optional UHMA_HOST=…; without it, infra/deploy.sh uses the reverse DNS name.
-      EnvironmentFile=-/etc/uhma/uhma.env
       ExecStart=/usr/bin/git -C /opt/uhma pull --ff-only --quiet
       ExecStart=/opt/uhma/infra/deploy.sh
 

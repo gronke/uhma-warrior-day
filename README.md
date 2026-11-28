@@ -51,8 +51,12 @@ ssh root@HOST 'for module in write_files package_update_upgrade_install; do
 Hosts pull new versions instead of receiving pushes.
 Every ten minutes, `uhma-deploy.timer` runs `git pull --ff-only` in `/opt/uhma` and then `infra/deploy.sh`, which pulls the images of `compose.yaml`, verifies the cosign signature of the app image, and recreates what changed.
 An image without a valid signature from the image workflow on `main` never starts, and the running version stays.
-Traefik serves the app on `UHMA_HOST` with a Let's Encrypt certificate and redirects HTTP to HTTPS.
-`UHMA_HOST` comes from `/etc/uhma/uhma.env` and falls back to the host's reverse DNS name, such as `static.231.194.31.2.clients.your-server.de`.
+
+The domains are configuration of each host and stay out of the repository: `DOMAINS` in `/opt/uhma/.env`, comma-separated, such as `DOMAINS=warrior-day.example,www.warrior-day.example`.
+Without it, the host serves its reverse DNS name, such as `static.231.194.31.2.clients.your-server.de`.
+On every run, `deploy.sh` asks DNS, not `/etc/hosts`, and serves a domain only when all of its A and AAAA records name addresses of the host; any other domain is skipped with a warning in the journal and gets served on the first run after its DNS is right.
+When DNS does not answer at all, the routes stay as they are.
+Traefik gets one router, and so one Let's Encrypt certificate, per domain in `/var/lib/uhma/traefik/routers.yaml`, and redirects HTTP to HTTPS.
 
 ## Repository settings
 

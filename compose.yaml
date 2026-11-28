@@ -1,5 +1,6 @@
-# The stack on uhma hosts: Traefik terminates TLS with a Let's Encrypt certificate for UHMA_HOST
-# and forwards to the app. infra/deploy.sh brings it up.
+# The stack on uhma hosts: Traefik terminates TLS with Let's Encrypt certificates for the domains
+# in /var/lib/uhma/traefik/routers.yaml and forwards to the app. infra/deploy.sh renders the routers
+# and brings the stack up.
 name: uhma
 
 services:
@@ -13,17 +14,16 @@ services:
       - --entrypoints.websecure.address=:443
       - --certificatesresolvers.letsencrypt.acme.tlschallenge=true
       - --certificatesresolvers.letsencrypt.acme.storage=/acme/acme.json
-      # Routes come from a file, so Traefik needs no access to the Docker socket.
-      - --providers.file.filename=/etc/traefik/dynamic.yaml
+      # Routes come from files, so Traefik needs no access to the Docker socket.
+      - --providers.file.directory=/etc/traefik/dynamic
+      - --providers.file.watch=true
       - --global.checknewversion=false
       - --global.sendanonymoususage=false
-    environment:
-      UHMA_HOST: ${UHMA_HOST:?set UHMA_HOST to the public hostname}
     ports:
       - "80:80"
       - "443:443"
     volumes:
-      - ./infra/traefik/dynamic.yaml:/etc/traefik/dynamic.yaml:ro
+      - /var/lib/uhma/traefik:/etc/traefik/dynamic:ro
       - acme:/acme
     read_only: true
     cap_drop: [ALL]
