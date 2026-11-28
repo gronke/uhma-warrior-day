@@ -57,6 +57,7 @@ Without it, the host serves its reverse DNS name, such as `static.231.194.31.2.c
 On every run, `deploy.sh` asks DNS, not `/etc/hosts`, and serves a domain only when all of its A and AAAA records name addresses of the host; any other domain is skipped with a warning in the journal and gets served on the first run after its DNS is right.
 When DNS does not answer at all, the routes stay as they are.
 Traefik gets one router, and so one Let's Encrypt certificate, per domain in `/var/lib/uhma/traefik/routers.yaml`, and redirects HTTP to HTTPS.
+Traefik follows its `v3` tag, so each run also picks up its minor and patch releases; moving to a new major version is a change to `compose.yaml`.
 
 ## Repository settings
 
