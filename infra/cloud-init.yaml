@@ -4,11 +4,17 @@
 # Unattended upgrades run every three hours and reboot right away when an upgrade requires it,
 # such as a new kernel; needrestart restarts services that still use replaced libraries.
 # The first boot already upgrades everything and reboots if needed.
+#
+# Every ten minutes, uhma-deploy.timer pulls main into /opt/uhma and runs infra/deploy.sh, which
+# starts the signed app image behind Traefik with Docker and Compose from Debian.
 
 package_update: true
 package_upgrade: true
 package_reboot_if_required: true
 packages:
+  - docker-compose
+  - docker.io
+  - git
   - needrestart
   - unattended-upgrades
 
@@ -62,6 +68,41 @@ write_files:
       # Provisioned by infra/cloud-init.yaml: restart outdated services without asking.
       $nrconf{restart} = 'a';
 
+  - path: /etc/systemd/system/uhma-deploy.service
+    permissions: "0644"
+    content: |
+      # Provisioned by infra/cloud-init.yaml: deploy the main branch of the repository.
+      [Unit]
+      Description=Deploy UHMA from main
+      Documentation=https://github.com/gronke/uhma-warrior-day
+      Requires=docker.service
+      After=docker.service network-online.target
+      Wants=network-online.target
+
+      [Service]
+      Type=oneshot
+      # Optional UHMA_HOST=…; without it, infra/deploy.sh uses the reverse DNS name.
+      EnvironmentFile=-/etc/uhma/uhma.env
+      ExecStart=/usr/bin/git -C /opt/uhma pull --ff-only --quiet
+      ExecStart=/opt/uhma/infra/deploy.sh
+
+  - path: /etc/systemd/system/uhma-deploy.timer
+    permissions: "0644"
+    content: |
+      # Provisioned by infra/cloud-init.yaml: deploy two minutes after boot and every ten minutes.
+      [Unit]
+      Description=Deploy UHMA every ten minutes
+
+      [Timer]
+      OnBootSec=2min
+      OnCalendar=*:0/10
+      RandomizedDelaySec=1min
+
+      [Install]
+      WantedBy=timers.target
+
 runcmd:
   - systemctl daemon-reload
   - systemctl restart apt-daily.timer apt-daily-upgrade.timer
+  - git clone --quiet https://github.com/gronke/uhma-warrior-day.git /opt/uhma
+  - systemctl enable --now uhma-deploy.timer

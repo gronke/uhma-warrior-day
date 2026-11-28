@@ -1,0 +1,41 @@
+# The stack on uhma hosts: Traefik terminates TLS with a Let's Encrypt certificate for UHMA_HOST
+# and forwards to the app. infra/deploy.sh brings it up.
+name: uhma
+
+services:
+  traefik:
+    image: traefik:v3.8.0@sha256:00c9734983e74ae35a1fc18eaee9e9da13f3dde95c4e45b3b8c3b60e0dbd2d17
+    restart: unless-stopped
+    command:
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.websecure.address=:443
+      - --certificatesresolvers.letsencrypt.acme.tlschallenge=true
+      - --certificatesresolvers.letsencrypt.acme.storage=/acme/acme.json
+      # Routes come from a file, so Traefik needs no access to the Docker socket.
+      - --providers.file.filename=/etc/traefik/dynamic.yaml
+      - --global.checknewversion=false
+      - --global.sendanonymoususage=false
+    environment:
+      UHMA_HOST: ${UHMA_HOST:?set UHMA_HOST to the public hostname}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infra/traefik/dynamic.yaml:/etc/traefik/dynamic.yaml:ro
+      - acme:/acme
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: [no-new-privileges:true]
+
+  app:
+    image: ghcr.io/gronke/uhma-warrior-day:main
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+volumes:
+  acme:
