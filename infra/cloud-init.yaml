@@ -11,7 +11,10 @@
 package_update: true
 package_upgrade: true
 package_reboot_if_required: true
+# Hetzner's images disable recommended packages, so docker.io's client and AppArmor are listed explicitly.
 packages:
+  - apparmor
+  - docker-cli
   - docker-compose
   - docker.io
   - git
