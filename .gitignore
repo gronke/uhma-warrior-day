@@ -3,3 +3,4 @@
 target/
 /.cargo-cache/
 /frontend-dist/
+/workdir/
