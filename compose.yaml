@@ -35,6 +35,9 @@ services:
   app:
     image: ghcr.io/gronke/uhma-warrior-day:main
     restart: unless-stopped
+    # The SQLite database (UHMA_DATABASE in the image), owned by the image's nonroot user.
+    volumes:
+      - /var/lib/uhma/data:/data
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]

@@ -5,5 +5,7 @@ FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c86
 COPY --chmod=0755 uhma /usr/local/bin/uhma
 LABEL org.opencontainers.image.source="https://github.com/gronke/uhma-warrior-day"
 ENV UHMA_LISTEN=0.0.0.0:8080
+# The image has no writable /data; compose.yaml mounts the host's data directory there.
+ENV UHMA_DATABASE=/data/uhma.db
 EXPOSE 8080
 ENTRYPOINT ["/usr/local/bin/uhma"]

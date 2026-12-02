@@ -7,7 +7,7 @@
 #    DOMAINS, it uses the reverse DNS name of the public IPv4 address.
 # 2. Pulls the images, logging in to GHCR first where GHCR_USER and GHCR_TOKEN in .env allow a
 #    private image, verifies the keyless cosign signature of the app image, and recreates what
-#    changed.
+#    changed; the app keeps its database in /var/lib/uhma/data.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -16,6 +16,7 @@ cosign=ghcr.io/sigstore/cosign/cosign:v3.1.6@sha256:7d08ec40d6f6fd9ced81a498c367
 identity=https://github.com/gronke/uhma-warrior-day/.github/workflows/image.yml@refs/heads/main
 issuer=https://token.actions.githubusercontent.com
 routes=/var/lib/uhma/traefik
+data=/var/lib/uhma/data
 
 log() { echo "deploy: $*" >&2; }
 
@@ -125,5 +126,7 @@ docker run --rm --quiet --user 0:0 --cap-drop ALL --security-opt no-new-privileg
   "$cosign" verify "$digest" \
   --certificate-identity "$identity" --certificate-oidc-issuer "$issuer" > /dev/null
 
+# The app runs as distroless' nonroot user (65532) and keeps its SQLite database here.
+install -d -m 0700 -o 65532 -g 65532 "$data"
 "${compose[@]}" up --detach --remove-orphans
 docker image prune --force > /dev/null
