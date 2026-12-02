@@ -1,4 +1,4 @@
-//! Requests against the router, without binding a socket.
+//! Requests against the router, without binding a socket, on a database in memory.
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
@@ -12,7 +12,8 @@ struct Reply {
 }
 
 async fn get(path: &str) -> Reply {
-    let response = uhma::app()
+    let pool = uhma::db::open_in_memory().await.unwrap();
+    let response = uhma::app(pool)
         .oneshot(Request::get(path).body(Body::empty()).unwrap())
         .await
         .unwrap();
@@ -31,7 +32,7 @@ async fn get(path: &str) -> Reply {
 }
 
 #[tokio::test]
-async fn healthz_answers_ok() {
+async fn healthz_answers_ok_while_the_database_answers() {
     let reply = get("/healthz").await;
     assert_eq!(reply.status, StatusCode::OK);
     assert_eq!(reply.body, "ok");

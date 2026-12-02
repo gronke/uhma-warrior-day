@@ -10,16 +10,52 @@ The frontend is built in pure Rust as well, without Node or npm.
 At compile time, `build.rs` uses [`web_modules`](https://crates.io/crates/web_modules) to vendor the npm packages pinned in `web/package.json`, compile `web/*.ts` and `web/*.scss`, and render `web/index.html.tera`.
 The result is embedded in the binary, with `web/favicon.ico` and the logos, the artwork and the icons in `web/images/`, which are served as they are.
 
+Data lives in SQLite, in the file that `UHMA_DATABASE` or `--database` names, `uhma.db` in the working directory by default.
+The app reaches it through [sea-orm](https://www.sea-ql.org/SeaORM/): the entities in `src/entity/` mirror the tables, and the migrations in `src/migration/` are embedded in the binary and applied whenever the database is opened.
+The schema itself is SQL, since it relies on what SQLite alone offers: STRICT tables, partial unique indexes and composite keys.
+
 ```sh
-cargo run    # serves http://127.0.0.1:8080, UHMA_LISTEN overrides the address
+cargo run                         # serves http://127.0.0.1:8080, UHMA_LISTEN overrides the address
+cargo run -- export test-day      # writes the event test-day as JSON to standard output
+cargo run -- import event.json    # creates an event from a JSON document, `-` reads standard input
 cargo test
 ```
 
 CI runs `cargo fmt`, `cargo clippy` and `cargo test` on every push to `main` and on every pull request.
 
+## Events as JSON
+
+An event moves in and out of the app as one JSON document, which names its format and version:
+
+```json
+{
+  "format": "uhma-event",
+  "version": 1,
+  "event": {"slug": "test-day", "name": "Test Day", "starts_on": "2030-06-15"},
+  "participants": ["alice", "bob"],
+  "challenges": [
+    {
+      "name": "Sprint",
+      "play": "individual",
+      "measurements": [{"key": "time", "name": "Time", "kind": "time"}],
+      "scoring": [{"rule": "placement", "measurement": "time", "better": "lower", "max": 3}],
+      "results": [{"member": "alice", "values": {"time": "0:01:12.5"}}]
+    }
+  ]
+}
+```
+
+- Participants and team members are usernames of existing members; an import makes them confirmed participants, and an export lists the confirmed ones.
+- A challenge is played `individual`, in the event's `teams` (`event_teams`), or in teams of its own (`challenge_teams`), and its results name a `member` or a `team` accordingly.
+- Measurements are a `number`, a `time` written `h:mm:ss` or `m:ss` with up to three decimals, or `yes_no` written `true` or `false`.
+- Scoring parts are `points` (the value times a `factor`), `placement` (`max` for the best value, one point less for each following distinct value, optionally only within a `limit`) and `limit` (`points` for every value within the `limit`); `better` is `higher` or `lower`.
+- An import checks the whole document first and lists every problem with its place in the document, and it creates the complete event or nothing.
+
+Documents hold personal data, so they stay out of this repository; `tests/exchange.rs` has a complete example with invented names.
+
 ## Container image
 
-The image workflow builds a static binary for `x86_64-unknown-linux-musl` on [distroless](https://github.com/GoogleContainerTools/distroless), about 5 MB without a shell or package manager.
+The image workflow builds a static binary for `x86_64-unknown-linux-musl` on [distroless](https://github.com/GoogleContainerTools/distroless), under 10 MB without a shell or package manager.
 The web-modules CLI, at the version `Cargo.lock` pins for the crate, builds the frontend in the one networked step, cached on `web/`.
 The binary compiles sealed with [gronke/ci](https://github.com/gronke/ci), without network and with read-only sources, and `build.rs` embeds that prebuilt frontend through `UHMA_FRONTEND_DIST`.
 Every push to `main` publishes `ghcr.io/gronke/uhma-warrior-day:main` and `:sha-<commit>`, signed keyless with cosign.
@@ -74,6 +110,15 @@ On every run, `deploy.sh` asks DNS, not `/etc/hosts`, and serves a domain only w
 When DNS does not answer at all, the routes stay as they are.
 Traefik gets one router, and so one Let's Encrypt certificate, per domain in `/var/lib/uhma/traefik/routers.yaml`, and redirects HTTP to HTTPS.
 Traefik follows its `v3` tag, so each run also picks up its minor and patch releases; moving to a new major version is a change to `compose.yaml`.
+
+The app keeps its SQLite database in `/var/lib/uhma/data` on the host, which `deploy.sh` creates for the image's nonroot user.
+Events move in and out through the running container:
+
+```sh
+cd /opt/uhma
+docker compose exec -T app uhma export test-day > test-day.json
+docker compose exec -T app uhma import - < test-day.json
+```
 
 ## Repository settings
 
