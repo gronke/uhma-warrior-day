@@ -1,12 +1,97 @@
-// Global styles, compiled to CSS by grass at build time.
+// Global styles, compiled to CSS by grass at build time. The orange is the logos' own; gold, ink
+// and parchment come from the Týr and Fenrir artwork.
 
-$accent: #b45309;
+$accent: #c06f20;
+$gold: #d6a84c;
+$ink: #2a2622;
+$parchment: #f8f3e8;
 
 body {
+  margin: 0;
+  color: $ink;
+  background: $parchment;
   font-family: system-ui, sans-serif;
-  margin: 2rem;
+  line-height: 1.5;
+}
+
+h1,
+h2 {
+  color: $accent;
+}
+
+.masthead {
+  padding: 2rem 1.5rem 1rem;
+  text-align: center;
 
   h1 {
-    color: $accent;
+    margin: 0;
+  }
+
+  .logo {
+    width: 100%;
+    max-width: 40rem;
+    height: auto;
+  }
+}
+
+// One column on phones, the artwork beside the members' area on wider screens.
+.hero {
+  display: grid;
+  gap: 2rem;
+  align-items: center;
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 1rem 1.5rem 2rem;
+
+  @media (min-width: 60rem) {
+    grid-template-columns: 30rem 1fr;
+  }
+}
+
+.artwork {
+  margin: 0;
+
+  img {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    height: auto;
+    border: 0.5rem solid $ink;
+    border-radius: 0.25rem;
+    box-shadow: 0 0.5rem 1.5rem rgba($ink, 0.35);
+  }
+
+  figcaption {
+    margin-top: 0.5rem;
+    font-size: 0.875rem;
+    font-style: italic;
+    text-align: center;
+  }
+}
+
+.members {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 1.5rem;
+  border-left: 0.25rem solid $gold;
+  background: rgba($gold, 0.12);
+
+  h2 {
+    margin-top: 0;
+  }
+}
+
+.sponsor {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  border-top: 1px solid rgba($ink, 0.15);
+  font-size: 0.875rem;
+
+  img {
+    width: 10rem;
+    height: auto;
   }
 }
