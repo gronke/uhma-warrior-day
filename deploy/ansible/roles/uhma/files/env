@@ -3,3 +3,7 @@
 # Domains to serve, comma-separated; each one needs A and AAAA records that name only this host.
 # Empty, the host serves its reverse DNS name.
 DOMAINS=
+
+# Credentials for a private image on GHCR: a classic token with read:packages and nothing else.
+GHCR_USER=
+GHCR_TOKEN=

@@ -5,7 +5,8 @@
 # 1. Renders a Traefik router, and with it a Let's Encrypt certificate, for every domain in DOMAINS
 #    (comma-separated, in /opt/uhma/.env) whose A and AAAA records all name this host. Without
 #    DOMAINS, it uses the reverse DNS name of the public IPv4 address.
-# 2. Pulls the images, verifies the keyless cosign signature of the app image, and recreates what
+# 2. Pulls the images, logging in to GHCR first where GHCR_USER and GHCR_TOKEN in .env allow a
+#    private image, verifies the keyless cosign signature of the app image, and recreates what
 #    changed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -17,6 +18,12 @@ issuer=https://token.actions.githubusercontent.com
 routes=/var/lib/uhma/traefik
 
 log() { echo "deploy: $*" >&2; }
+
+# A variable of the host's .env, without quotes; empty when .env or the variable is missing.
+env_value() {
+  [ -f .env ] || return 0
+  sed -n -E "s/^$1=[\"']?([^\"']*)[\"']?[[:space:]]*$/\1/p" .env | tail -n 1
+}
 
 # The A and AAAA records of a domain, without CNAME targets; fails when DNS does not answer.
 records() {
@@ -46,10 +53,7 @@ EOF
 uplink=$(ip -o route get 1.1.1.1 | sed -E 's/.* dev ([^ ]+) .*/\1/')
 mapfile -t addresses < <(ip -o addr show dev "$uplink" scope global | awk '{ sub(/\/.*/, "", $4); print $4 }')
 
-domains=""
-if [ -f .env ]; then
-  domains=$(sed -n -E "s/^DOMAINS=[\"']?([^\"']*)[\"']?[[:space:]]*$/\1/p" .env | tail -n 1)
-fi
+domains=$(env_value DOMAINS)
 if [ -z "$domains" ]; then
   ipv4=$(ip -4 -o route get 1.1.1.1 | sed -E 's/.* src ([0-9.]+) .*/\1/')
   domains=$(dig +short -x "$ipv4" | sed -n 's/\.$//p' | head -n 1)
@@ -97,12 +101,28 @@ if [ -z "$dns_down" ]; then
   fi
 fi
 
+# Registry credentials live in a Docker configuration of their own, which the pull and the
+# signature check read; without GHCR_USER and GHCR_TOKEN, the image is pulled anonymously.
+export DOCKER_CONFIG=/var/lib/uhma/docker
+install -d -m 0700 "$DOCKER_CONFIG"
+ghcr_user=$(env_value GHCR_USER)
+ghcr_token=$(env_value GHCR_TOKEN)
+if [ -n "$ghcr_user" ] && [ -n "$ghcr_token" ]; then
+  if ! out=$(printf '%s' "$ghcr_token" | docker login ghcr.io --username "$ghcr_user" --password-stdin 2>&1); then
+    log "logging in to ghcr.io failed: $out"
+    exit 1
+  fi
+fi
+
 compose=(docker compose --file compose.yaml)
 "${compose[@]}" pull --quiet
 
 # Fail closed: an image without a valid signature from the image workflow on main never starts.
+# cosign runs as root with every capability dropped, so it can read the root-only credentials.
 digest=$(docker image inspect --format '{{index .RepoDigests 0}}' "$app_image")
-docker run --rm --quiet "$cosign" verify "$digest" \
+docker run --rm --quiet --user 0:0 --cap-drop ALL --security-opt no-new-privileges:true \
+  --env DOCKER_CONFIG=/docker --volume "$DOCKER_CONFIG:/docker:ro" \
+  "$cosign" verify "$digest" \
   --certificate-identity "$identity" --certificate-oidc-issuer "$issuer" > /dev/null
 
 "${compose[@]}" up --detach --remove-orphans
