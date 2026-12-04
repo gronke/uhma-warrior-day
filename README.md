@@ -65,6 +65,9 @@ Every ten minutes, `uhma-deploy.timer` runs `git pull --ff-only` in `/opt/uhma` 
 A shared lock keeps deploying and provisioning from running at the same time.
 An image without a valid signature from the image workflow on `main` never starts, and the running version stays.
 
+A private package on GHCR needs credentials to pull: a classic token that holds `read:packages` and nothing else, set as `GHCR_USER` and `GHCR_TOKEN` in `/opt/uhma/.env`, never in the repository.
+`deploy.sh` logs in with them on every run, into a Docker configuration of its own in `/var/lib/uhma/docker`, and the signature check reads the same credentials; without them, the host pulls anonymously, which works only while the package is public.
+
 The domains are configuration of each host and stay out of the repository: `DOMAINS` in `/opt/uhma/.env`, comma-separated, such as `DOMAINS=warrior-day.example,www.warrior-day.example`.
 Without it, the host serves its reverse DNS name, such as `static.231.194.31.2.clients.your-server.de`.
 On every run, `deploy.sh` asks DNS, not `/etc/hosts`, and serves a domain only when all of its A and AAAA records name addresses of the host; any other domain is skipped with a warning in the journal and gets served on the first run after its DNS is right.
