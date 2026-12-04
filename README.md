@@ -8,7 +8,7 @@
 The server is written in Rust with axum.
 The frontend is built in pure Rust as well, without Node or npm.
 At compile time, `build.rs` uses [`web_modules`](https://crates.io/crates/web_modules) to vendor the npm packages pinned in `web/package.json`, compile `web/*.ts` and `web/*.scss`, and render `web/index.html.tera`.
-The result is embedded in the binary.
+The result is embedded in the binary, with `web/favicon.ico` and the logos, the artwork and the icons in `web/images/`, which are served as they are.
 
 ```sh
 cargo run    # serves http://127.0.0.1:8080, UHMA_LISTEN overrides the address

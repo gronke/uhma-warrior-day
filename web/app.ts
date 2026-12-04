@@ -1,6 +1,7 @@
 import { LitElement, html } from 'lit';
 
-// The application shell; it renders into the light DOM so the global stylesheet applies.
+// The members' area of the landing page; it renders into the light DOM so the global stylesheet
+// applies. The login takes its place once members can sign in.
 export class UhmaApp extends LitElement {
   createRenderRoot(): this {
     return this;
@@ -8,8 +9,8 @@ export class UhmaApp extends LitElement {
 
   render() {
     return html`
-      <h1>UHMA: Warrior Day</h1>
-      <p>Good vibes only.</p>
+      <h2>Members</h2>
+      <p>The members' area opens soon: our events, their challenges and the scores, for everyone who was there.</p>
     `;
   }
 }

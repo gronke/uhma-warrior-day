@@ -4,11 +4,34 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>UHMA: Warrior Day</title>
+<meta name="description" content="Warrior Day, sponsored by UHMA.">
+<meta name="theme-color" content="#c06f20">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/images/icon-512.png" type="image/png" sizes="512x512">
+<link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
 <link rel="stylesheet" href="/styles.css">
 {{ importmap | safe }}
 <script type="module" src="/app.js"></script>
 </head>
 <body>
+<header class="masthead">
+<h1><img class="logo" src="/images/warrior-day.png" width="1200" height="130" alt="Warrior Day"></h1>
+</header>
+<main class="hero">
+<figure class="artwork">
+<img src="/images/tyr-and-fenrir-480.jpg"
+  srcset="/images/tyr-and-fenrir-480.jpg 480w, /images/tyr-and-fenrir-960.jpg 960w"
+  sizes="(min-width: 60rem) 30rem, calc(100vw - 3rem)" width="960" height="960"
+  alt="Týr lays his hand in the jaws of the bound wolf Fenrir, under an orange and blue sky.">
+<figcaption>Týr and Fenrir, after an old German drawing</figcaption>
+</figure>
+<section class="members">
 <uhma-app></uhma-app>
+</section>
+</main>
+<footer class="sponsor">
+<span>Sponsored by</span>
+<img src="/images/uhma.png" width="480" height="114" alt="UHMA">
+</footer>
 </body>
 </html>

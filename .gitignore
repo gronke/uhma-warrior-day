@@ -4,3 +4,5 @@ target/
 /.cargo-cache/
 /frontend-dist/
 /workdir/
+# The development database, with its write-ahead log.
+/uhma.db*
