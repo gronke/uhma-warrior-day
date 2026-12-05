@@ -75,7 +75,8 @@ jobs:
           context=$(mktemp -d)
           cp "target/$TARGET/release/uhma" "$context/uhma"
           docker build --file Dockerfile --tag "$IMAGE:sha-$GITHUB_SHA" "$context"
-          docker save "$IMAGE:sha-$GITHUB_SHA" --output "$RUNNER_TEMP/image.tar"
+          mkdir -p handover
+          docker save "$IMAGE:sha-$GITHUB_SHA" --output handover/image.tar
 
       - name: Smoke test
         run: |
@@ -88,13 +89,14 @@ jobs:
           curl --silent --show-error --fail http://127.0.0.1:8080/ | grep -q '<uhma-app></uhma-app>'
           curl --silent --show-error --fail --output /dev/null http://127.0.0.1:8080/web_modules/lit/index.js
 
-      - name: Upload the image
+      # The image reaches publish through the Actions cache rather than as an artifact, which anyone
+      # signed in to GitHub may download from a public repository; publish clears the entry again.
+      - name: Hand the image over
         if: github.event_name == 'push'
-        uses: actions/upload-artifact@v7
+        uses: actions/cache/save@v6
         with:
-          name: image
-          path: ${{ runner.temp }}/image.tar
-          retention-days: 1
+          path: handover
+          key: image-${{ github.sha }}-${{ github.run_id }}
 
   # Pushes from main only, in a job of its own, so pull requests never hold write permissions.
   publish:
@@ -104,14 +106,17 @@ jobs:
     runs-on: ${{ vars.RUNNER_STANDARD || 'ubuntu-latest' }}
     timeout-minutes: 15
     permissions:
+      actions: write # clear the handover entry from the Actions cache
       contents: read
       packages: write # push to ghcr.io
       id-token: write # keyless cosign signature
     steps:
-      - uses: actions/download-artifact@v8
+      - name: Take the image over
+        uses: actions/cache/restore@v6
         with:
-          name: image
-          path: ${{ runner.temp }}
+          path: handover
+          key: image-${{ github.sha }}-${{ github.run_id }}
+          fail-on-cache-miss: true
 
       - name: Push to GHCR
         id: push
@@ -119,7 +124,7 @@ jobs:
           ACTOR: ${{ github.actor }}
           TOKEN: ${{ github.token }}
         run: |
-          docker load --input "$RUNNER_TEMP/image.tar"
+          docker load --input handover/image.tar
           echo "$TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
           docker tag "$IMAGE:sha-$GITHUB_SHA" "$IMAGE:main"
           docker push "$IMAGE:sha-$GITHUB_SHA"
@@ -136,3 +141,14 @@ jobs:
         env:
           DIGEST: ${{ steps.push.outputs.digest }}
         run: cosign sign --yes "$IMAGE@$DIGEST"
+
+      # Whether or not the push succeeded, the entry goes, so later runs cannot restore the image.
+      - name: Clear the handover
+        if: always()
+        env:
+          TOKEN: ${{ github.token }}
+          KEY: image-${{ github.sha }}-${{ github.run_id }}
+        run: |
+          curl --fail --silent --show-error --request DELETE \
+            --header "Authorization: Bearer $TOKEN" --header "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/caches?key=$KEY" > /dev/null
