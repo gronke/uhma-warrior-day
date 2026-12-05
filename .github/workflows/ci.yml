@@ -41,6 +41,28 @@ jobs:
         with:
           cache-target: "true"
 
+      # zutritt is private: a GitHub App's token, valid for that repository alone, reaches it, and
+      # cargo fetches it through the git CLI, which reads the rewrite from the environment.
+      - name: Token for zutritt
+        id: zutritt
+        uses: actions/create-github-app-token@v3.4.0
+        with:
+          client-id: ${{ vars.ZUTRITT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.ZUTRITT_APP_PRIVATE_KEY }}
+          owner: gronke
+          repositories: zutritt
+          permission-contents: read
+
+      - name: Git credentials for zutritt
+        env:
+          TOKEN: ${{ steps.zutritt.outputs.token }}
+        run: |
+          {
+            echo "GIT_CONFIG_COUNT=1"
+            echo "GIT_CONFIG_KEY_0=url.https://x-access-token:${TOKEN}@github.com/gronke/zutritt.insteadOf"
+            echo "GIT_CONFIG_VALUE_0=https://github.com/gronke/zutritt"
+          } >> "$GITHUB_ENV"
+
       - name: Lint and test
         uses: gronke/ci/.github/actions/rust/lint-and-test@v3.0.0
 

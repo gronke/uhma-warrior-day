@@ -1,4 +1,4 @@
-//! Requests against the router, without binding a socket, on a database in memory.
+//! Requests against the app behind zutritt, without binding a socket, on a database in memory.
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
@@ -11,10 +11,21 @@ struct Reply {
     body: String,
 }
 
+/// A CSRF secret for tests, long enough for zutritt's policy.
+const SECRET: &[u8] = b"a csrf secret for the tests, 32+ bytes long";
+
 async fn get(path: &str) -> Reply {
-    let pool = uhma::db::open_in_memory().await.unwrap();
-    let response = uhma::app(pool)
-        .oneshot(Request::get(path).body(Body::empty()).unwrap())
+    let db = uhma::db::open_in_memory().await.unwrap();
+    let access = uhma::access::Access::open(db, false).await.unwrap();
+    // The client's address as Traefik forwards it, which the per-IP limits key on.
+    let request = Request::get(path)
+        .header("x-forwarded-for", "192.0.2.1")
+        .body(Body::empty())
+        .unwrap();
+    let response = access
+        .router(SECRET)
+        .unwrap()
+        .oneshot(request)
         .await
         .unwrap();
     let status = response.status();

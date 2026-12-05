@@ -23,6 +23,25 @@ cargo test
 
 CI runs `cargo fmt`, `cargo clippy` and `cargo test` on every push to `main` and on every pull request.
 
+The access layer, zutritt, lives in the private repository `gronke/zutritt`, pinned by revision in `Cargo.toml`.
+cargo fetches it through the git CLI, so a build needs git credentials that may read it; CI uses the token of a GitHub App installed on that repository alone (the variable `ZUTRITT_APP_CLIENT_ID` and the secret `ZUTRITT_APP_PRIVATE_KEY`).
+
+## Logins
+
+Only the landing page, its assets, `/healthz` and the login surface below `/auth` are public; zutritt's posture names a guard for every other route, and a test pins that list.
+Members log in with a username and a password, which the browser hashes before it is sent.
+An organizer invites a member on `/admin`: the invite creates the member and answers a temporary password once, which the organizer hands over.
+The temporary password logs in exactly once into a locked account, which reaches nothing but the page that sets a password of its own; members then read the events, and organizers also invite.
+The members table on `/admin` marks who is still `invited` and who is `active`; inviting an invited member again replaces their temporary password, for one that got lost.
+The first organizer of a host comes from the command line:
+
+```sh
+cd /opt/uhma
+docker compose exec -T app uhma invite alice --name "Alice Example" --organizer
+```
+
+Starting over on a host means stopping the app and removing `/var/lib/uhma/data/uhma.db*`.
+
 ## Events as JSON
 
 An event moves in and out of the app as one JSON document, which names its format and version:
@@ -103,6 +122,7 @@ An image without a valid signature from the image workflow on `main` never start
 
 A private package on GHCR needs credentials to pull: a classic token that holds `read:packages` and nothing else, set as `GHCR_USER` and `GHCR_TOKEN` in `/opt/uhma/.env`, never in the repository.
 `deploy.sh` logs in with them on every run, into a Docker configuration of its own in `/var/lib/uhma/docker`, and the signature check reads the same credentials; without them, the host pulls anonymously, which works only while the package is public.
+The app keys the CSRF tokens of its forms with `UHMA_CSRF_SECRET`, which `deploy.sh` generates into `/opt/uhma/.env` on its first run and compose passes on.
 
 The domains are configuration of each host and stay out of the repository: `DOMAINS` in `/opt/uhma/.env`, comma-separated, such as `DOMAINS=warrior-day.example,www.warrior-day.example`.
 Without it, the host serves its reverse DNS name, such as `static.231.194.31.2.clients.your-server.de`.

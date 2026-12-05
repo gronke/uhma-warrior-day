@@ -19,6 +19,11 @@ h2 {
   color: $accent;
 }
 
+// Author styles outrank the browser's own `[hidden]` rule, the display of inputs below included.
+[hidden] {
+  display: none !important;
+}
+
 .masthead {
   padding: 2rem 1.5rem 1rem;
   text-align: center;
@@ -31,6 +36,15 @@ h2 {
     width: 100%;
     max-width: 40rem;
     height: auto;
+  }
+
+  // The pages behind the login carry the logo smaller, as the way home.
+  &.compact {
+    padding-bottom: 0;
+
+    .logo {
+      max-width: 20rem;
+    }
   }
 }
 
@@ -94,4 +108,82 @@ h2 {
     width: 10rem;
     height: auto;
   }
+}
+
+// Forms, including zutritt's login and set-password views, and the tables of the server-rendered
+// pages. Labels sit above full-width inputs, so the fields line up whatever their labels' widths.
+input,
+button {
+  font: inherit;
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 22rem;
+}
+
+label {
+  display: block;
+}
+
+input {
+  padding: 0.4rem 0.5rem;
+  border: 1px solid rgba($ink, 0.3);
+  border-radius: 0.25rem;
+  background: #fff;
+
+  &:not([type="checkbox"]) {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    margin-top: 0.25rem;
+  }
+}
+
+// zutritt's views name Bootstrap's classes; these are the ones they rely on.
+.small {
+  font-size: 0.875rem;
+}
+
+button {
+  padding: 0.4rem 0.9rem;
+  border: 0;
+  border-radius: 0.25rem;
+  color: $parchment;
+  background: $accent;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+}
+
+[role="alert"] {
+  color: #a3261b;
+}
+
+// Wide tables scroll on their own on phones instead of widening the page.
+.scroll {
+  overflow-x: auto;
+}
+
+table {
+  border-collapse: collapse;
+
+  th,
+  td {
+    padding: 0.25rem 0.75rem 0.25rem 0;
+    border-bottom: 1px solid rgba($ink, 0.15);
+    text-align: left;
+  }
+}
+
+// The server-rendered pages behind the login.
+.page {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 2rem 1.5rem;
 }
