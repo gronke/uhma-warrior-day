@@ -61,8 +61,23 @@ jobs:
           targets: x86_64-unknown-linux-musl
           cache: "true"
 
-      # The one networked cargo step: fill the registry cache for the sealed build.
+      # zutritt is private: a GitHub App's token, valid for that repository alone, reaches it.
+      - name: Token for zutritt
+        id: zutritt
+        uses: actions/create-github-app-token@v3.4.0
+        with:
+          client-id: ${{ vars.ZUTRITT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.ZUTRITT_APP_PRIVATE_KEY }}
+          owner: gronke
+          repositories: zutritt
+          permission-contents: read
+
+      # The one networked cargo step: fill the registry and git caches for the sealed build.
       - uses: gronke/ci/.github/actions/rust/cargo-fetch@v3.0.0
+        with:
+          git-token: ${{ steps.zutritt.outputs.token }}
+          git-host: github.com
+          git-path: gronke/zutritt
 
       - name: Static binary (sealed)
         uses: gronke/ci/.github/actions/rust/cargo-docker@v3.0.0

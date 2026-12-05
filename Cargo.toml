@@ -24,13 +24,38 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal
 # Runtime: only the axum `Frontend` serving the embedded build, no compilers.
 web_modules = { version = "0.7", default-features = false, features = ["axum"] }
 
+# Logging of zutritt's audit trail and access lines.
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter"] }
+async-trait = "0.1"
+tower = { version = "0.5", features = ["util"] }
+# zutritt, the access layer, is private: cargo fetches it with git's credentials at a pinned
+# revision, and CI through a GitHub App's token. The password provider is named on its own, since
+# the facade's `sea-orm` feature does not reach its credential store (zutritt #418).
+zutritt = { git = "https://github.com/gronke/zutritt", rev = "ba75953730475ff93bd280cd8f99f35abfec3bfe", features = ["sea-orm", "mandatory-actions", "management", "rate-limit", "trusted-proxy", "provider-password"] }
+zutritt-provider-password = { git = "https://github.com/gronke/zutritt", rev = "ba75953730475ff93bd280cd8f99f35abfec3bfe", features = ["sea-orm", "migration"] }
+
 [build-dependencies]
 # Build time: vendor npm packages and compile TypeScript, SCSS and Tera, all in pure Rust.
 web_modules = { version = "0.7", default-features = false, features = ["typescript", "scss", "tera"] }
 
 [dev-dependencies]
+base64 = "0.22"
 http-body-util = "0.1"
 tower = { version = "0.5", features = ["util"] }
 
 [lints.rust]
 unsafe_code = "forbid"
+
+# The password hashes zutritt derives and stores take seconds in an unoptimized build; tests and
+# local runs compile these crates optimized, as zutritt's own workspace does.
+[profile.dev.package.sha2]
+opt-level = 3
+
+[profile.dev.package.pbkdf2]
+opt-level = 3
+
+[profile.dev.package.blowfish]
+opt-level = 3
+
+[profile.dev.package.bcrypt]
+opt-level = 3

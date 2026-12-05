@@ -7,3 +7,8 @@ CC_x86_64_unknown_linux_musl = "gcc"
 # *64 variants, which the static musl libc does not have. On 64-bit targets off_t is 64-bit anyway,
 # so files keep their full size range.
 LIBSQLITE3_FLAGS = "-DSQLITE_DISABLE_LFS"
+
+# The private zutritt repository is fetched by the git CLI, which reaches its credentials: git's
+# credential helper locally, and the GitHub App's token that gronke/ci's cargo-fetch routes in CI.
+[net]
+git-fetch-with-cli = true

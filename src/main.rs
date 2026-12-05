@@ -1,4 +1,5 @@
-//! The `uhma` command: serves the web application, and exports and imports events as JSON.
+//! The `uhma` command: serves the web application, invites members, and exports and imports
+//! events as JSON.
 
 use std::io::{Read, Write};
 use std::net::SocketAddr;
@@ -7,6 +8,7 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 use tokio::net::TcpListener;
+use uhma::access::Access;
 use uhma::exchange;
 
 #[derive(Parser)]
@@ -37,10 +39,28 @@ enum Command {
     Export { slug: String },
     /// Create an event from a JSON document in FILE, or from standard input when FILE is `-`.
     Import { file: PathBuf },
+    /// Invite USERNAME and print the temporary password they log in with once.
+    Invite {
+        username: String,
+        /// The member's name as others see it.
+        #[arg(long)]
+        name: String,
+        /// Make the member an organizer, who may invite others.
+        #[arg(long)]
+        organizer: bool,
+    },
 }
 
 #[tokio::main]
 async fn main() -> ExitCode {
+    // zutritt's audit trail (`auth::…`) and access lines; RUST_LOG overrides the filter.
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| "auth=info,access=info".into()),
+        )
+        .with_writer(std::io::stderr)
+        .init();
     let cli = Cli::parse();
     match run(cli).await {
         Ok(()) => ExitCode::SUCCESS,
@@ -51,15 +71,21 @@ async fn main() -> ExitCode {
     }
 }
 
-async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
+async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let db = uhma::db::open(&cli.database).await?;
     match cli.command.unwrap_or(Command::Serve) {
         Command::Serve => {
+            let access = Access::open(db.clone(), true).await?;
+            let app = access.router(&csrf_secret()?)?;
             let listener = TcpListener::bind(cli.listen).await?;
             eprintln!("UHMA listening on http://{}", listener.local_addr()?);
-            axum::serve(listener, uhma::app(db.clone()))
-                .with_graceful_shutdown(shutdown_signal())
-                .await?;
+            // The peer address keys the per-IP limits where no proxy names the client.
+            axum::serve(
+                listener,
+                app.into_make_service_with_connect_info::<SocketAddr>(),
+            )
+            .with_graceful_shutdown(shutdown_signal())
+            .await?;
         }
         Command::Export { slug } => {
             let document = exchange::export(&db, &slug).await?;
@@ -77,9 +103,35 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             exchange::import(&db, &document).await?;
             eprintln!("uhma: imported the event {:?}", document.event.slug);
         }
+        Command::Invite {
+            username,
+            name,
+            organizer,
+        } => {
+            let access = Access::open(db.clone(), false).await?;
+            let temporary = access.invite(&username, &name, organizer).await?;
+            println!("{temporary}");
+            eprintln!(
+                "uhma: invited {username:?}; they log in with this temporary password once and choose their own"
+            );
+        }
     }
     db.close().await?;
     Ok(())
+}
+
+/// The secret the CSRF tokens are keyed with: `UHMA_CSRF_SECRET`, or random bytes, with which
+/// every restart invalidates the tokens of open pages.
+fn csrf_secret() -> std::io::Result<Vec<u8>> {
+    if let Some(secret) = std::env::var_os("UHMA_CSRF_SECRET").filter(|secret| !secret.is_empty()) {
+        return Ok(secret.into_encoded_bytes());
+    }
+    eprintln!(
+        "uhma: UHMA_CSRF_SECRET is not set; a random secret ends open pages' tokens at restart"
+    );
+    let mut secret = vec![0; 32];
+    std::fs::File::open("/dev/urandom")?.read_exact(&mut secret)?;
+    Ok(secret)
 }
 
 /// Resolves on Ctrl+C or SIGTERM, so in-flight requests finish before the process exits.

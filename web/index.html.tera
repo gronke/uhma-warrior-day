@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="/styles.css">
 {{ importmap | safe }}
 <script type="module" src="/app.js"></script>
+<script type="module" src="/auth/local/login-view.js"></script>
 </head>
 <body>
 <header class="masthead">

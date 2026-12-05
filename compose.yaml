@@ -38,6 +38,9 @@ services:
     # The SQLite database (UHMA_DATABASE in the image), owned by the image's nonroot user.
     volumes:
       - /var/lib/uhma/data:/data
+    environment:
+      # Keys the CSRF tokens of zutritt's forms; deploy.sh writes one into .env on its first run.
+      UHMA_CSRF_SECRET: ${UHMA_CSRF_SECRET:?deploy.sh writes UHMA_CSRF_SECRET into .env}
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]

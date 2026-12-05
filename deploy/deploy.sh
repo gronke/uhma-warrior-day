@@ -102,6 +102,12 @@ if [ -z "$dns_down" ]; then
   fi
 fi
 
+# The app's CSRF secret belongs to the host: generated once into .env, which compose reads.
+if [ -z "$(env_value UHMA_CSRF_SECRET)" ]; then
+  (umask 077 && printf 'UHMA_CSRF_SECRET=%s\n' "$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')" >> .env)
+  log "generated UHMA_CSRF_SECRET in .env"
+fi
+
 # Registry credentials live in a Docker configuration of their own, which the pull and the
 # signature check read; without GHCR_USER and GHCR_TOKEN, the image is pulled anonymously.
 export DOCKER_CONFIG=/var/lib/uhma/docker
