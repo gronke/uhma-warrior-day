@@ -6,12 +6,20 @@ $gold: #d6a84c;
 $ink: #2a2622;
 $parchment: #f8f3e8;
 
+// From here on the artwork sits beside the members' area and the sponsor's footer stays in view.
+$wide: 60rem;
+
 body {
   margin: 0;
   color: $ink;
   background: $parchment;
   font-family: system-ui, sans-serif;
   line-height: 1.5;
+
+  // Room for the sponsor's footer, which large screens keep in view.
+  @media (min-width: $wide) {
+    padding-bottom: 6rem;
+  }
 }
 
 h1,
@@ -57,7 +65,7 @@ h2 {
   margin: 0 auto;
   padding: 1rem 1.5rem 2rem;
 
-  @media (min-width: 60rem) {
+  @media (min-width: $wide) {
     grid-template-columns: 30rem 1fr;
   }
 }
@@ -107,6 +115,15 @@ h2 {
   img {
     width: 10rem;
     height: auto;
+  }
+
+  // Large screens keep the sponsor in view as the page's footer.
+  @media (min-width: $wide) {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background: $parchment;
   }
 }
 
