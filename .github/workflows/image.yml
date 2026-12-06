@@ -72,12 +72,14 @@ jobs:
           repositories: zutritt
           permission-contents: read
 
-      # The one networked cargo step: fill the registry and git caches for the sealed build.
+      # The one networked cargo step: fill the registry and git caches for the sealed build. The
+      # rewrite covers the gronke namespace, since cargo-fetch routes namespaces; the token itself
+      # reads zutritt alone.
       - uses: gronke/ci/.github/actions/rust/cargo-fetch@v3.0.0
         with:
           git-token: ${{ steps.zutritt.outputs.token }}
           git-host: github.com
-          git-path: gronke/zutritt
+          git-path: gronke
 
       - name: Static binary (sealed)
         uses: gronke/ci/.github/actions/rust/cargo-docker@v3.0.0
