@@ -141,6 +141,8 @@ async fn sources_and_manifests_are_not_served() {
         "/styles.scss",
         "/index.html.tera",
         "/package.json",
+        "/page.html.tera",
+        "/templates/page.html.tera",
     ] {
         assert_eq!(get(path).await.status, StatusCode::NOT_FOUND, "{path}");
     }

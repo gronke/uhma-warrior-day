@@ -1,0 +1,23 @@
+{#- The layout of the pages behind the login: the shared styles, the import map and the app's
+    module, the logo that leads home, and the sponsor. Tera escapes every value; the import map
+    alone is markup the server built. -#}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{% endblock title %}</title>
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="stylesheet" href="/styles.css">
+{{ importmap | safe }}
+<script type="module" src="/app.js"></script>
+{% block modules %}{% endblock modules -%}
+</head>
+<body>
+<header class="masthead compact"><a href="/"><img class="logo" src="/images/warrior-day.png" width="1200" height="130" alt="Warrior Day"></a></header>
+<main class="page">
+{% block main %}{% endblock main %}
+</main>
+<footer class="sponsor"><span>Sponsored by</span><img src="/images/uhma.png" width="480" height="114" alt="UHMA"></footer>
+</body>
+</html>

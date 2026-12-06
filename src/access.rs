@@ -20,7 +20,8 @@ use sea_orm::{
     SqlErr,
 };
 use sea_orm_migration::MigratorTrait;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+use tera::{Context, Tera};
 use tower::ServiceExt;
 use zutritt::axum::management::{ActionDescriptor, MandatoryActionCatalog};
 use zutritt::axum::{
@@ -54,6 +55,29 @@ const MEMBER: &str = "uhma:#read";
 const ORGANIZER: &str = well_known::ADMIN;
 /// One username policy for every ingress: `Alice` and `alice` are one member.
 const USERNAMES: UsernamePolicy = UsernamePolicy::FoldAsciiCase;
+/// The templates of the pages behind the login, embedded in the binary.
+const TEMPLATES: [(&str, &str); 5] = [
+    (
+        "page.html.tera",
+        include_str!("../templates/page.html.tera"),
+    ),
+    (
+        "welcome.html.tera",
+        include_str!("../templates/welcome.html.tera"),
+    ),
+    (
+        "set-password.html.tera",
+        include_str!("../templates/set-password.html.tera"),
+    ),
+    (
+        "events.html.tera",
+        include_str!("../templates/events.html.tera"),
+    ),
+    (
+        "admin.html.tera",
+        include_str!("../templates/admin.html.tera"),
+    ),
+];
 
 /// zutritt's session manager and the password provider's credential store, on the app's
 /// database.
@@ -215,6 +239,7 @@ impl Access {
             db: self.db.clone(),
             manager: self.manager.clone(),
             credentials: self.credentials.clone(),
+            templates: Arc::new(templates()?),
         };
         let app = assembly.compose(&posture)?.layer(Extension(pages));
         let proxies = NonZeroUsize::new(1).expect("one is not zero");
@@ -294,12 +319,21 @@ impl MandatoryActionCatalog for Catalog {
     }
 }
 
+/// The page templates, parsed once, with every value they show escaped as HTML.
+fn templates() -> Result<Tera, tera::Error> {
+    let mut tera = Tera::default();
+    tera.autoescape_on(vec![".html.tera"]);
+    tera.add_raw_templates(TEMPLATES)?;
+    Ok(tera)
+}
+
 /// What the page handlers share.
 #[derive(Clone)]
 struct Pages {
     db: DatabaseConnection,
     manager: Arc<SessionManager>,
     credentials: Arc<SeaOrmCredentialStore>,
+    templates: Arc<Tera>,
 }
 
 impl Pages {
@@ -309,6 +343,18 @@ impl Pages {
             .one(&self.db)
             .await
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+    }
+
+    /// Renders a page template with the embedded frontend's import map added to `context`.
+    fn render(&self, template: &str, mut context: Context) -> Result<Html<String>, StatusCode> {
+        context.insert("importmap", crate::importmap_tag());
+        self.templates
+            .render(template, &context)
+            .map(Html)
+            .map_err(|error| {
+                eprintln!("pages: {template} does not render: {error}");
+                StatusCode::INTERNAL_SERVER_ERROR
+            })
     }
 }
 
@@ -360,38 +406,26 @@ async fn welcome(
             .iter()
             .find(|action| action.action_type == SET_PASSWORD_ACTION)
         {
-            // The view explains itself; the username lets password managers save the login.
-            return Ok(page(
-                "Set your password",
-                &format!(
-                    "<h1>Welcome, {name}</h1>\n\
-                     <sys-auth-local-set-password data-username=\"{username}\" \
-                     data-action-id=\"{id}\"></sys-auth-local-set-password>",
-                    name = escape(&display_name),
-                    username = escape(username),
-                    id = action.id,
-                ),
-                &["/auth/local/set-password-view.js"],
-            ));
+            let mut context = Context::new();
+            context.insert("name", &display_name);
+            context.insert("username", username);
+            context.insert("action_id", &action.id);
+            return pages.render("set-password.html.tera", context);
         }
     }
-    let admin = if organizer {
-        "<li><a href=\"/admin\">Invite members</a></li>\n"
-    } else {
-        ""
-    };
-    Ok(page(
-        "Welcome",
-        &format!(
-            "<h1>Welcome, {name}</h1>\n\
-             <p>You are logged in as <code>{username}</code>.</p>\n\
-             <ul>\n<li><a href=\"/events\">Events</a></li>\n{admin}</ul>\n\
-             <uhma-logout></uhma-logout>",
-            name = escape(&display_name),
-            username = escape(username),
-        ),
-        &[],
-    ))
+    let mut context = Context::new();
+    context.insert("name", &display_name);
+    context.insert("username", username);
+    context.insert("organizer", &organizer);
+    pages.render("welcome.html.tera", context)
+}
+
+/// An event as the events page lists it.
+#[derive(Serialize)]
+struct EventItem<'a> {
+    name: &'a str,
+    slug: &'a str,
+    starts_on: Option<&'a str>,
 }
 
 async fn events(Extension(pages): Extension<Pages>) -> Result<Html<String>, StatusCode> {
@@ -401,31 +435,27 @@ async fn events(Extension(pages): Extension<Pages>) -> Result<Html<String>, Stat
         .all(&pages.db)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    let items: String = rows
+    let events: Vec<EventItem> = rows
         .iter()
-        .map(|event| {
-            format!(
-                "<li>{name} <small>{slug}{day}</small></li>\n",
-                name = escape(&event.name),
-                slug = escape(&event.slug),
-                day = event
-                    .starts_on
-                    .as_deref()
-                    .map(|day| format!(", {}", escape(day)))
-                    .unwrap_or_default(),
-            )
+        .map(|event| EventItem {
+            name: &event.name,
+            slug: &event.slug,
+            starts_on: event.starts_on.as_deref(),
         })
         .collect();
-    let list = if items.is_empty() {
-        "<p>No events yet.</p>".to_owned()
-    } else {
-        format!("<ul>\n{items}</ul>")
-    };
-    Ok(page(
-        "Events",
-        &format!("<h1>Events</h1>\n{list}\n<p><a href=\"/welcome\">Back</a></p>"),
-        &[],
-    ))
+    let mut context = Context::new();
+    context.insert("events", &events);
+    pages.render("events.html.tera", context)
+}
+
+/// A member as the organizers' page lists them.
+#[derive(Serialize)]
+struct MemberRow<'a> {
+    name: &'a str,
+    username: &'a str,
+    role: &'static str,
+    status: &'static str,
+    login: &'static str,
 }
 
 /// The organizers' page: the invite form and the members with their roles and logins, where
@@ -439,7 +469,7 @@ async fn admin(
         .all(&pages.db)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    let mut rows = String::new();
+    let mut rows = Vec::with_capacity(members.len());
     for member in &members {
         let role = match member.role {
             member::Role::Member => "member",
@@ -456,26 +486,18 @@ async fn admin(
             Ok(None) => "none",
             Err(_) => return Err(StatusCode::INTERNAL_SERVER_ERROR),
         };
-        rows.push_str(&format!(
-            "<tr><td>{}</td><td><code>{}</code></td><td>{role}</td><td>{status}</td><td>{login}</td></tr>\n",
-            escape(&member.display_name),
-            escape(&member.username),
-        ));
+        rows.push(MemberRow {
+            name: &member.display_name,
+            username: &member.username,
+            role,
+            status,
+            login,
+        });
     }
-    Ok(page(
-        "Invite members",
-        &format!(
-            "<h1>Invite members</h1>\n\
-             <uhma-invite csrf-token=\"{token}\"></uhma-invite>\n\
-             <h2>Members</h2>\n\
-             <div class=\"scroll\"><table id=\"members\">\n\
-             <tr><th>Name</th><th>Username</th><th>Role</th><th>Status</th><th>Login</th></tr>\n\
-             {rows}</table></div>\n\
-             <p><a href=\"/welcome\">Back</a></p>",
-            token = escape(token.as_deref().unwrap_or_default()),
-        ),
-        &[],
-    ))
+    let mut context = Context::new();
+    context.insert("members", &rows);
+    context.insert("csrf_token", token.as_deref().unwrap_or_default());
+    pages.render("admin.html.tera", context)
 }
 
 #[derive(Deserialize)]
@@ -528,44 +550,4 @@ async fn frontend(request: Request) -> Response {
         Ok(response) => response,
         Err(never) => match never {},
     }
-}
-
-/// A page of the server-rendered app: the shared styles, the import map and the app's module,
-/// plus the zutritt views it embeds, framed by the logo, which leads home, and the sponsor.
-fn page(title: &str, body: &str, modules: &[&str]) -> Html<String> {
-    let scripts: String = modules
-        .iter()
-        .map(|module| format!("<script type=\"module\" src=\"{module}\"></script>\n"))
-        .collect();
-    Html(format!(
-        "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n\
-         <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
-         <title>{title}</title>\n<link rel=\"icon\" href=\"/favicon.ico\" sizes=\"48x48\">\n\
-         <link rel=\"stylesheet\" href=\"/styles.css\">\n{importmap}\n\
-         <script type=\"module\" src=\"/app.js\"></script>\n{scripts}</head>\n<body>\n\
-         <header class=\"masthead compact\"><a href=\"/\"><img class=\"logo\" \
-         src=\"/images/warrior-day.png\" width=\"1200\" height=\"130\" alt=\"Warrior Day\"></a>\
-         </header>\n\
-         <main class=\"page\">\n{body}\n</main>\n\
-         <footer class=\"sponsor\"><span>Sponsored by</span><img src=\"/images/uhma.png\" \
-         width=\"480\" height=\"114\" alt=\"UHMA\"></footer>\n</body>\n</html>\n",
-        title = escape(title),
-        importmap = crate::importmap_tag(),
-    ))
-}
-
-/// Escapes text for HTML content and quoted attributes.
-fn escape(text: &str) -> String {
-    let mut escaped = String::with_capacity(text.len());
-    for c in text.chars() {
-        match c {
-            '&' => escaped.push_str("&amp;"),
-            '<' => escaped.push_str("&lt;"),
-            '>' => escaped.push_str("&gt;"),
-            '"' => escaped.push_str("&quot;"),
-            '\'' => escaped.push_str("&#39;"),
-            c => escaped.push(c),
-        }
-    }
-    escaped
 }

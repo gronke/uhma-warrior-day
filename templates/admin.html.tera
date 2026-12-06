@@ -1,0 +1,14 @@
+{% extends "page.html.tera" %}
+{#- The organizers' page: the invite form and the members with their roles and logins, where
+    `invited` means the temporary password still waits for its one login. -#}
+{% block title %}Invite members{% endblock title %}
+{% block main -%}
+<h1>Invite members</h1>
+<uhma-invite csrf-token="{{ csrf_token }}"></uhma-invite>
+<h2>Members</h2>
+<div class="scroll"><table id="members">
+<tr><th>Name</th><th>Username</th><th>Role</th><th>Status</th><th>Login</th></tr>
+{% for member in members %}<tr><td>{{ member.name }}</td><td><code>{{ member.username }}</code></td><td>{{ member.role }}</td><td>{{ member.status }}</td><td>{{ member.login }}</td></tr>
+{% endfor %}</table></div>
+<p><a href="/welcome">Back</a></p>
+{%- endblock main %}

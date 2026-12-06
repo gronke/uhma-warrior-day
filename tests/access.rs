@@ -210,6 +210,26 @@ async fn the_landing_page_shows_visitors_the_login_view() {
 }
 
 #[tokio::test]
+async fn names_reach_the_pages_escaped() {
+    let app = app().await;
+    let name = r#"<script>alert("x")</script> & Co"#;
+    let temporary = app.access.invite("alice", name, true).await.unwrap();
+    let session = app.login("alice", &temporary).await.session.unwrap();
+    let locked = app.get("/welcome", Some(&session)).await.body;
+    let escaped = "&lt;script&gt;alert(&quot;x&quot;)&lt;&#x2F;script&gt; &amp; Co";
+    assert!(locked.contains(escaped), "{locked}");
+
+    let session = app
+        .onboard("alice", &temporary, "meadow-sprint-oak-2030")
+        .await;
+    for path in ["/welcome", "/admin"] {
+        let body = app.get(path, Some(&session)).await.body;
+        assert!(body.contains(escaped), "{path}: {body}");
+        assert!(!body.contains("<script>alert"), "{path}: {body}");
+    }
+}
+
+#[tokio::test]
 async fn an_invited_organizer_is_locked_down_until_choosing_a_password() {
     let app = app().await;
     let temporary = app
