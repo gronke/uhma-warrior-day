@@ -122,7 +122,8 @@ An image without a valid signature from the image workflow on `main` never start
 
 A private package on GHCR needs credentials to pull: a classic token that holds `read:packages` and nothing else, set as `GHCR_USER` and `GHCR_TOKEN` in `/opt/uhma/.env`, never in the repository.
 `deploy.sh` logs in with them on every run, into a Docker configuration of its own in `/var/lib/uhma/docker`, and the signature check reads the same credentials; without them, the host pulls anonymously, which works only while the package is public.
-The app keys the CSRF tokens of its forms with `UHMA_CSRF_SECRET`, which `deploy.sh` generates into `/opt/uhma/.env` on its first run and compose passes on.
+zutritt keys the CSRF tokens of the forms with `CSRF_SECRET`, which `deploy.sh` generates into `/opt/uhma/.env` on its first run and compose passes on.
+Without it, the app draws a secret of its own at every start and logs a warning, and pages opened before a restart lose their tokens.
 
 The domains are configuration of each host and stay out of the repository: `DOMAINS` in `/opt/uhma/.env`, comma-separated, such as `DOMAINS=warrior-day.example,www.warrior-day.example`.
 Without it, the host serves its reverse DNS name, such as `static.231.194.31.2.clients.your-server.de`.

@@ -11,9 +11,6 @@ struct Reply {
     body: String,
 }
 
-/// A CSRF secret for tests, long enough for zutritt's policy.
-const SECRET: &[u8] = b"a csrf secret for the tests, 32+ bytes long";
-
 async fn get(path: &str) -> Reply {
     let db = uhma::db::open_in_memory().await.unwrap();
     let access = uhma::access::Access::open(db, false).await.unwrap();
@@ -22,12 +19,7 @@ async fn get(path: &str) -> Reply {
         .header("x-forwarded-for", "192.0.2.1")
         .body(Body::empty())
         .unwrap();
-    let response = access
-        .router(SECRET)
-        .unwrap()
-        .oneshot(request)
-        .await
-        .unwrap();
+    let response = access.router().unwrap().oneshot(request).await.unwrap();
     let status = response.status();
     let content_type = response
         .headers()

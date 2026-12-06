@@ -34,8 +34,8 @@ tower = { version = "0.5", features = ["util"] }
 # zutritt, the access layer, is private: cargo fetches it with git's credentials at a pinned
 # revision, and CI through a GitHub App's token. The password provider is named on its own, since
 # the facade's `sea-orm` feature does not reach its credential store (zutritt #418).
-zutritt = { git = "https://github.com/gronke/zutritt", rev = "ba75953730475ff93bd280cd8f99f35abfec3bfe", features = ["sea-orm", "mandatory-actions", "management", "rate-limit", "trusted-proxy", "provider-password"] }
-zutritt-provider-password = { git = "https://github.com/gronke/zutritt", rev = "ba75953730475ff93bd280cd8f99f35abfec3bfe", features = ["sea-orm", "migration"] }
+zutritt = { git = "https://github.com/gronke/zutritt", rev = "5c41b3bf1ade2e00c0127bdb517e34303dde4e66", features = ["sea-orm", "mandatory-actions", "management", "rate-limit", "trusted-proxy", "provider-password"] }
+zutritt-provider-password = { git = "https://github.com/gronke/zutritt", rev = "5c41b3bf1ade2e00c0127bdb517e34303dde4e66", features = ["sea-orm", "migration"] }
 
 [build-dependencies]
 # Build time: vendor npm packages and compile TypeScript, SCSS and Tera, all in pure Rust.
