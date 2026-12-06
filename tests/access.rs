@@ -12,9 +12,6 @@ use tower::ServiceExt;
 use uhma::access::{Access, SALT_PREFIX};
 use zutritt_provider_password::{ALGORITHM, ITERATIONS, derive_client_hash};
 
-/// A CSRF secret for tests, long enough for zutritt's policy.
-const SECRET: &[u8] = b"a csrf secret for the tests, 32+ bytes long";
-
 struct App {
     access: Access,
     router: Router,
@@ -30,7 +27,7 @@ struct Reply {
 async fn app() -> App {
     let db = uhma::db::open_in_memory().await.unwrap();
     let access = Access::open(db, false).await.unwrap();
-    let router = access.router(SECRET).unwrap();
+    let router = access.router().unwrap();
     App { access, router }
 }
 

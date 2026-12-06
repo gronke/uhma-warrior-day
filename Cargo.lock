@@ -4933,7 +4933,7 @@ dependencies = [
 [[package]]
 name = "zutritt"
 version = "0.3.0"
-source = "git+https://github.com/gronke/zutritt?rev=ba75953730475ff93bd280cd8f99f35abfec3bfe#ba75953730475ff93bd280cd8f99f35abfec3bfe"
+source = "git+https://github.com/gronke/zutritt?rev=5c41b3bf1ade2e00c0127bdb517e34303dde4e66#5c41b3bf1ade2e00c0127bdb517e34303dde4e66"
 dependencies = [
  "zutritt-axum",
  "zutritt-core",
@@ -4945,7 +4945,7 @@ dependencies = [
 [[package]]
 name = "zutritt-axum"
 version = "0.3.0"
-source = "git+https://github.com/gronke/zutritt?rev=ba75953730475ff93bd280cd8f99f35abfec3bfe#ba75953730475ff93bd280cd8f99f35abfec3bfe"
+source = "git+https://github.com/gronke/zutritt?rev=5c41b3bf1ade2e00c0127bdb517e34303dde4e66#5c41b3bf1ade2e00c0127bdb517e34303dde4e66"
 dependencies = [
  "async-trait",
  "axum",
@@ -4975,7 +4975,7 @@ dependencies = [
 [[package]]
 name = "zutritt-core"
 version = "0.3.0"
-source = "git+https://github.com/gronke/zutritt?rev=ba75953730475ff93bd280cd8f99f35abfec3bfe#ba75953730475ff93bd280cd8f99f35abfec3bfe"
+source = "git+https://github.com/gronke/zutritt?rev=5c41b3bf1ade2e00c0127bdb517e34303dde4e66#5c41b3bf1ade2e00c0127bdb517e34303dde4e66"
 dependencies = [
  "form_urlencoded",
  "hex",
@@ -4989,7 +4989,7 @@ dependencies = [
 [[package]]
 name = "zutritt-guard"
 version = "0.3.0"
-source = "git+https://github.com/gronke/zutritt?rev=ba75953730475ff93bd280cd8f99f35abfec3bfe#ba75953730475ff93bd280cd8f99f35abfec3bfe"
+source = "git+https://github.com/gronke/zutritt?rev=5c41b3bf1ade2e00c0127bdb517e34303dde4e66#5c41b3bf1ade2e00c0127bdb517e34303dde4e66"
 dependencies = [
  "zutritt-core",
 ]
@@ -4997,7 +4997,7 @@ dependencies = [
 [[package]]
 name = "zutritt-password-policy"
 version = "0.3.0"
-source = "git+https://github.com/gronke/zutritt?rev=ba75953730475ff93bd280cd8f99f35abfec3bfe#ba75953730475ff93bd280cd8f99f35abfec3bfe"
+source = "git+https://github.com/gronke/zutritt?rev=5c41b3bf1ade2e00c0127bdb517e34303dde4e66#5c41b3bf1ade2e00c0127bdb517e34303dde4e66"
 dependencies = [
  "getrandom 0.4.3",
  "serde",
@@ -5006,7 +5006,7 @@ dependencies = [
 [[package]]
 name = "zutritt-provider-password"
 version = "0.3.0"
-source = "git+https://github.com/gronke/zutritt?rev=ba75953730475ff93bd280cd8f99f35abfec3bfe#ba75953730475ff93bd280cd8f99f35abfec3bfe"
+source = "git+https://github.com/gronke/zutritt?rev=5c41b3bf1ade2e00c0127bdb517e34303dde4e66#5c41b3bf1ade2e00c0127bdb517e34303dde4e66"
 dependencies = [
  "async-trait",
  "axum",
@@ -5032,7 +5032,7 @@ dependencies = [
 [[package]]
 name = "zutritt-session"
 version = "0.3.0"
-source = "git+https://github.com/gronke/zutritt?rev=ba75953730475ff93bd280cd8f99f35abfec3bfe#ba75953730475ff93bd280cd8f99f35abfec3bfe"
+source = "git+https://github.com/gronke/zutritt?rev=5c41b3bf1ade2e00c0127bdb517e34303dde4e66#5c41b3bf1ade2e00c0127bdb517e34303dde4e66"
 dependencies = [
  "async-trait",
  "chrono",

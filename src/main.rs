@@ -76,7 +76,7 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     match cli.command.unwrap_or(Command::Serve) {
         Command::Serve => {
             let access = Access::open(db.clone(), true).await?;
-            let app = access.router(&csrf_secret()?)?;
+            let app = access.router()?;
             let listener = TcpListener::bind(cli.listen).await?;
             eprintln!("UHMA listening on http://{}", listener.local_addr()?);
             // The peer address keys the per-IP limits where no proxy names the client.
@@ -118,20 +118,6 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     }
     db.close().await?;
     Ok(())
-}
-
-/// The secret the CSRF tokens are keyed with: `UHMA_CSRF_SECRET`, or random bytes, with which
-/// every restart invalidates the tokens of open pages.
-fn csrf_secret() -> std::io::Result<Vec<u8>> {
-    if let Some(secret) = std::env::var_os("UHMA_CSRF_SECRET").filter(|secret| !secret.is_empty()) {
-        return Ok(secret.into_encoded_bytes());
-    }
-    eprintln!(
-        "uhma: UHMA_CSRF_SECRET is not set; a random secret ends open pages' tokens at restart"
-    );
-    let mut secret = vec![0; 32];
-    std::fs::File::open("/dev/urandom")?.read_exact(&mut secret)?;
-    Ok(secret)
 }
 
 /// Resolves on Ctrl+C or SIGTERM, so in-flight requests finish before the process exits.

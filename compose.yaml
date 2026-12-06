@@ -39,8 +39,9 @@ services:
     volumes:
       - /var/lib/uhma/data:/data
     environment:
-      # Keys the CSRF tokens of zutritt's forms; deploy.sh writes one into .env on its first run.
-      UHMA_CSRF_SECRET: ${UHMA_CSRF_SECRET:?deploy.sh writes UHMA_CSRF_SECRET into .env}
+      # zutritt keys the CSRF tokens of the forms with it; deploy.sh writes one into .env on its
+      # first run, and without one the app draws its own at every start and warns.
+      CSRF_SECRET: ${CSRF_SECRET:-}
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]

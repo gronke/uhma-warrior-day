@@ -192,7 +192,9 @@ impl Access {
     }
 
     /// The sealed assembly, with the login surface below `/auth`, and the posture it protects.
-    fn parts(&self, csrf_secret: &[u8]) -> Result<(SealedAssembly, Posture), BoxError> {
+    /// zutritt keys the CSRF tokens with `CSRF_SECRET`, or with a secret of its own per process,
+    /// which it warns about.
+    fn parts(&self) -> Result<(SealedAssembly, Posture), BoxError> {
         let provider = self.provider();
         let posture = self.posture(&provider)?;
         let providers: Vec<(String, Arc<dyn AuthProvider>)> =
@@ -204,7 +206,7 @@ impl Access {
                     .allow(600)
                     .per(Duration::from_secs(60)),
             )
-            .csrf(CsrfPolicy::try_new(csrf_secret)?)
+            .csrf(CsrfPolicy::from_env()?)
             .without_session_observer()
             .seal();
         Ok((assembly, posture))
@@ -212,8 +214,7 @@ impl Access {
 
     /// The paths anyone reaches without a session, as zutritt's posture records them.
     pub fn public_routes(&self) -> Result<Vec<String>, BoxError> {
-        // The secret keys CSRF tokens only; it does not shape the posture.
-        let (assembly, posture) = self.parts(b"the posture map keys no csrf token")?;
+        let (assembly, posture) = self.parts()?;
         Ok(assembly
             .posture_map(&posture)
             .entries()
@@ -233,8 +234,8 @@ impl Access {
     /// The application behind zutritt: the login and logout surface below `/auth`, the posture,
     /// and the request log, which takes the client's address from the one `X-Forwarded-For`
     /// entry Traefik appends.
-    pub fn router(&self, csrf_secret: &[u8]) -> Result<Router, BoxError> {
-        let (assembly, posture) = self.parts(csrf_secret)?;
+    pub fn router(&self) -> Result<Router, BoxError> {
+        let (assembly, posture) = self.parts()?;
         let pages = Pages {
             db: self.db.clone(),
             manager: self.manager.clone(),
