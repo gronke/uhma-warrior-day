@@ -1,0 +1,11 @@
+{% extends "page.html.tera" %}
+{% block title %}Welcome{% endblock title %}
+{% block main -%}
+<h1>Welcome, {{ name }}</h1>
+<p>You are logged in as <code>{{ username }}</code>.</p>
+<ul>
+<li><a href="/events">Events</a></li>
+{% if organizer %}<li><a href="/admin">Invite members</a></li>
+{% endif %}</ul>
+<uhma-logout></uhma-logout>
+{%- endblock main %}

@@ -15,6 +15,9 @@ clap = { version = "4", features = ["derive", "env"] }
 include_dir = "0.7"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# The pages behind the login render from `templates/`; the 1.20 line is the one web_modules builds
+# the landing page with, and the built-in filters stay out.
+tera = { version = "1.20", default-features = false }
 # SQLite through sea-orm, with sqlx's bundled library underneath; the migrations are embedded in the
 # binary, so the sealed build needs no database.
 sea-orm = { version = "2.0.4", default-features = false, features = ["sqlx-sqlite", "runtime-tokio", "macros"] }

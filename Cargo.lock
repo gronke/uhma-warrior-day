@@ -4280,6 +4280,7 @@ dependencies = [
  "sea-orm-migration",
  "serde",
  "serde_json",
+ "tera",
  "time",
  "tokio",
  "tower",
